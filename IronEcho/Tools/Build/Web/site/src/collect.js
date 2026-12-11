@@ -1,5 +1,5 @@
 // Collection Mode (?collect=1): a guided recording that turns a person in front of a real camera into labelled data. The game asks for one
-// strike at a time ("Хук левой — ДАВАЙ!"), notes the moment it asked, and records the skeleton (numbers only: no picture, no sound).
+// strike at a time ("Left hook — GO!"), notes the moment it asked, and records the skeleton (numbers only: no picture, no sound).
 // Tools/Eval/eval_camera.mjs then replays the file through the same strike detectors and counts what was caught, missed or mistaken.
 // Three conditions: A good light at 2 m, B dim light, C 3 m and off-centre; one file per condition (each starts with the usual camera set-up,
 // so every file carries its own calibration).
@@ -8,29 +8,29 @@
 
 export const COLLECT_FORMAT = 1;
 export const COLLECT_CONDITIONS = [
-  { id: 'A', title: 'Хороший свет, 2 метра', how: 'Свет спереди или сбоку (лампа, окно сбоку). Встань в 2 метрах от камеры, по центру.' },
-  { id: 'B', title: 'Тусклый свет, 2 метра', how: 'Выключи верхний свет, оставь только экран или настольную лампу сбоку. То же место.' },
-  { id: 'C', title: '3 метра и чуть сбоку', how: 'Отойди на 3 метра и на полметра в сторону от центра кадра. Свет обычный.' },
+  { id: 'A', title: 'Good light, 2 meters', how: 'Light from the front or side (a lamp or side window). Stand 2 meters away, centered in the frame.' },
+  { id: 'B', title: 'Low light, 2 meters', how: 'Turn off the overhead light; use only the screen or a desk lamp to one side. Stay in the same spot.' },
+  { id: 'C', title: '3 meters, slightly off-center', how: 'Stand 3 meters away and half a meter off-center. Use normal lighting.' },
 ];
 
-const COLLECT_SIDE = { L: 'левой', R: 'правой' };
-const COLLECT_DIR = { L: 'влево', R: 'вправо' };
+const COLLECT_SIDE = { L: 'Left', R: 'Right' };
+const COLLECT_DIR = { L: 'left', R: 'right' };
 // what each kind of cue asks for (text) and how long it lasts; strike cues: the evaluator looks for the detection in [t-0.2, t+1.4]
 export function collectText(c) {
   const s = COLLECT_SIDE[c.side] || '';
   switch (c.kind) {
-    case 'straight': return c.target === 'body' ? `Прямой ${s} в корпус` : `Прямой ${s} в голову`;
-    case 'hook': return c.target === 'body' ? `Хук ${s} в корпус` : `Хук ${s}`;
-    case 'upper': return `Апперкот ${s}`;
-    case 'elbow': return `Локоть ${s}`;
-    case 'knee': return `Колено ${s === 'левой' ? 'левое' : 'правое'}`;
-    case 'kick': return c.target === 'low' ? `Ногой ${s} по ногам` : `Ногой ${s} в корпус`;
-    case 'duck': return 'Нырок';
-    case 'block': return 'Блок — держи';
-    case 'slip': return `Уклон ${COLLECT_DIR[c.side]}`;
-    case 'lean': return 'Наклон к экрану';
-    case 'idle': return 'Просто стой: переминайся, качайся, дыши';
-    case 'confound': return 'Почеши нос, поправь волосы, потянись';
+    case 'straight': return c.target === 'body' ? `${s} straight to the body` : `${s} straight to the head`;
+    case 'hook': return c.target === 'body' ? `${s} hook to the body` : `${s} hook`;
+    case 'upper': return `${s} uppercut`;
+    case 'elbow': return `${s} elbow`;
+    case 'knee': return `${s === 'Left' ? 'Left' : 'Right'} knee`;
+    case 'kick': return c.target === 'low' ? `${s} low kick` : `${s} kick to the body`;
+    case 'duck': return 'Duck';
+    case 'block': return 'Block — hold';
+    case 'slip': return `Slip ${COLLECT_DIR[c.side]}`;
+    case 'lean': return 'Lean toward the screen';
+    case 'idle': return 'Stand naturally: shift your weight, sway and breathe';
+    case 'confound': return 'Scratch your nose, adjust your hair, stretch';
     default: return c.kind;
   }
 }
@@ -72,7 +72,7 @@ export class CollectRunner {
     this.queue = cues.map((c) => ({ ...c }));
     this.done = [];
     this.rand = opts.rand || Math.random;
-    this.prep = opts.prep ?? 0.9;       // s the instruction is shown before "ДАВАЙ"
+    this.prep = opts.prep ?? 0.9;       // s the instruction is shown before "GO"
     this.window = opts.window ?? 1.4;   // s given to a strike
     this.restMin = opts.restMin ?? 1.4;
     this.restMax = opts.restMax ?? 2.0;
@@ -208,7 +208,7 @@ export class CollectMode {
     el.id = 'collect';
     el.innerHTML = `<div class="cl-card"><b class="cl-title"></b><div class="cl-body"></div><div class="cl-btns"></div></div>
       <div class="cl-cue" hidden><div class="cl-count"></div><div class="cl-text"></div><div class="cl-bar"><i></i></div>
-      <div class="cl-ctl"><button type="button" data-a="redo">Повторить</button><button type="button" data-a="skip">Пропустить блок</button><button type="button" data-a="pause">Пауза</button><button type="button" data-a="voice">Голос: вкл</button></div></div>`;
+      <div class="cl-ctl"><button type="button" data-a="redo">Retry</button><button type="button" data-a="skip">Skip block</button><button type="button" data-a="pause">Pause</button><button type="button" data-a="voice">Voice: on</button></div></div>`;
     const style = document.createElement('style');
     style.textContent = `#collect{position:absolute;inset:0;z-index:30;display:grid;place-items:center;pointer-events:none;font:500 15px/1.45 Inter,system-ui,sans-serif;color:#e8ecf2}
       #collect .cl-card{pointer-events:auto;width:min(92vw,620px);background:rgba(10,11,14,.95);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:20px 22px}
@@ -234,9 +234,9 @@ export class CollectMode {
       if (a === 'redo' && this.runner) this.runner.redo();
       if (a === 'skip' && this.runner) this.runner.skipBlock();
       if (a === 'pause' && this.runner) {
-        if (this.runner.phase === 'paused') { this.runner.resume(t); e.target.textContent = 'Пауза'; } else { this.runner.pause(); e.target.textContent = 'Продолжить'; }
+        if (this.runner.phase === 'paused') { this.runner.resume(t); e.target.textContent = 'Pause'; } else { this.runner.pause(); e.target.textContent = 'Resume'; }
       }
-      if (a === 'voice') { this.speech = !this.speech; e.target.textContent = this.speech ? 'Голос: вкл' : 'Голос: выкл'; }
+      if (a === 'voice') { this.speech = !this.speech; e.target.textContent = this.speech ? 'Voice: on' : 'Voice: off'; }
     });
   }
 
@@ -262,7 +262,7 @@ export class CollectMode {
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'ru-RU';
+      u.lang = 'en-US';
       u.rate = 1.15;
       speechSynthesis.speak(u);
     } catch { /* no voice: the text is enough */ }
@@ -271,38 +271,38 @@ export class CollectMode {
   // consent → short form → conditions
   start() {
     this.onEvent('collect', { step: 'open' });
-    this._card('Помоги улучшить камеру', `<p>Игра попросит тебя сделать удары по одному: «Хук левой — ДАВАЙ!». Это около 8 минут на одно условие, всего условий три.</p>
-      <p><b>Что записывается:</b> только числа — положения 33 точек тела (плечи, локти, кисти…) и время. <b>Не записываются</b> видео, фото, звук, лицо, имя.</p>
-      <p>Файл сохранится у тебя на компьютере. Ты сам решаешь, отправлять его или нет, и можешь удалить его в любой момент.</p>
-      <p>Освободи место вокруг, бей в воздух не в полную силу и остановись, если что-то болит.</p>`,
-    [['Согласен, начать', () => this._form(), true], ['Назад в игру', () => { location.search = ''; }]]);
+    this._card('Help improve camera tracking', `<p>The game will ask for one move at a time: “Left hook — GO!”. Each condition takes about 8 minutes; there are three conditions.</p>
+      <p><b>What is recorded:</b> numbers only — positions of 33 body points (shoulders, elbows, hands…) and timestamps. <b>Not recorded:</b> video, photos, audio, face or name.</p>
+      <p>The file is saved on your computer. You decide whether to share it and can delete it at any time.</p>
+      <p>Clear the space around you, punch the air gently, and stop if anything hurts.</p>`,
+    [['I agree, start', () => this._form(), true], ['Back to game', () => { location.search = ''; }]]);
   }
 
   _form() {
     const sel = (name, opts) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
-    this._card('Пара вопросов (необязательно)', `<label>Рост: ${sel('height', [['', '—'], ['<160', 'до 160'], ['160-175', '160–175'], ['175-190', '175–190'], ['>190', 'больше 190']])}</label>
-      <label>Телосложение: ${sel('build', [['', '—'], ['slim', 'худощавое'], ['medium', 'среднее'], ['broad', 'крупное']])}</label>
-      <label>Очки: ${sel('glasses', [['', '—'], ['no', 'нет'], ['yes', 'да']])}</label>
-      <label>Одежда: ${sel('clothing', [['', '—'], ['fitted', 'облегающая'], ['loose', 'свободная, рукава']])}</label>
-      <label>Опыт бокса: ${sel('experience', [['', '—'], ['none', 'нет'], ['hobby', 'немного'], ['trained', 'тренируюсь']])}</label>
-      <label>Ведущая рука: ${sel('hand', [['', '—'], ['right', 'правая'], ['left', 'левая']])}</label>`,
-    [['Дальше', () => {
+    this._card('A few questions (optional)', `<label>Height: ${sel('height', [['', '—'], ['<160', 'under 160'], ['160-175', '160–175'], ['175-190', '175–190'], ['>190', 'over 190']])}</label>
+      <label>Build: ${sel('build', [['', '—'], ['slim', 'slim'], ['medium', 'medium'], ['broad', 'broad']])}</label>
+      <label>Glasses: ${sel('glasses', [['', '—'], ['no', 'no'], ['yes', 'yes']])}</label>
+      <label>Clothing: ${sel('clothing', [['', '—'], ['fitted', 'fitted'], ['loose', 'loose, with sleeves']])}</label>
+      <label>Boxing experience: ${sel('experience', [['', '—'], ['none', 'none'], ['hobby', 'some'], ['trained', 'I train']])}</label>
+      <label>Dominant hand: ${sel('hand', [['', '—'], ['right', 'right'], ['left', 'left']])}</label>`,
+    [['Next', () => {
       for (const s of this.card.querySelectorAll('select')) if (s.value) this.participant[s.name] = s.value;
       this.consentAt = new Date().toISOString();
-      this._card('Включаю камеру…', '<p>Разреши доступ к камере. Видео остаётся на твоём устройстве.</p>', []);
+      this._card('Starting camera…', '<p>Allow camera access. Your video stays on your device.</p>', []);
       this.makeCamera().then((cam) => { this.camera = cam; this._conditionIntro(); }).catch((err) => {
         this.onEvent('collect', { step: 'camera_fail' });
-        this._card('Камера недоступна', `<p>${String(err && err.message ? err.message : err).slice(0, 160)}</p><p>Проверь, что камера не занята другой программой, и разреши доступ.</p>`,
-          [['Попробовать снова', () => this._form(), true], ['Назад в игру', () => { location.search = ''; }]]);
+        this._card('Camera unavailable', `<p>${String(err && err.message ? err.message : err).slice(0, 160)}</p><p>Check that no other app is using the camera, then allow access.</p>`,
+          [['Try again', () => this._form(), true], ['Back to game', () => { location.search = ''; }]]);
       });
     }, true]]);
   }
 
   _conditionIntro() {
     const c = COLLECT_CONDITIONS[this.condIndex];
-    const done = this.files.length ? `<p>Готово условий: ${this.files.length} из 3. Файлы уже сохранены.</p>` : '';
-    this._card(`Условие ${c.id} из 3: ${c.title}`, `${done}<p>${c.how}</p><p>Сначала обычная настройка камеры (стойка, блок, уклоны, удары) — потом подсказки по одному удару.</p>`,
-      [[`Начать условие ${c.id}`, () => this._beginCondition(), true], ...(this.files.length ? [['Закончить', () => this._finish()]] : [])]);
+    const done = this.files.length ? `<p>Conditions completed: ${this.files.length} of 3. Files have been saved.</p>` : '';
+    this._card(`Condition ${c.id} of 3: ${c.title}`, `${done}<p>${c.how}</p><p>First, calibrate your camera (stance, guard, slips and punches), then follow the prompts one move at a time.</p>`,
+      [[`Start condition ${c.id}`, () => this._beginCondition(), true], ...(this.files.length ? [['Finish', () => this._finish()]] : [])]);
   }
 
   _beginCondition() {
@@ -341,11 +341,11 @@ export class CollectMode {
     const text = this.cueEl.querySelector('.cl-text');
     if (v.phase !== this.lastPhase) {
       if (v.phase === 'prep') { text.textContent = v.text; text.className = 'cl-text'; this._say(v.text); }
-      if (v.phase === 'go') { text.textContent = collectIsStrike(v.cue.kind) ? 'ДАВАЙ!' : `${v.text}!`; text.className = 'cl-text go'; }
+      if (v.phase === 'go') { text.textContent = collectIsStrike(v.cue.kind) ? 'GO!' : `${v.text}!`; text.className = 'cl-text go'; }
       if (v.phase === 'rest') { text.textContent = '…'; text.className = 'cl-text'; }
       this.lastPhase = v.phase;
     }
-    this.cueEl.querySelector('.cl-count').textContent = `Условие ${COLLECT_CONDITIONS[this.condIndex].id} · ${Math.min(v.index, v.total)} из ${v.total}${cam.proc.status === 7 ? '' : ' · тебя не видно!'}`;
+    this.cueEl.querySelector('.cl-count').textContent = `Condition ${COLLECT_CONDITIONS[this.condIndex].id} · ${Math.min(v.index, v.total)} of ${v.total}${cam.proc.status === 7 ? '' : ' · you are out of view!'}`;
     this.cueEl.querySelector('.cl-bar i').style.width = `${Math.round((100 * (v.index - 1)) / Math.max(1, v.total))}%`;
     if (r.finished) {
       const cues = r.results();
@@ -400,8 +400,8 @@ export class CollectMode {
 
   _finish() {
     this.onEvent('collect', { step: 'finish', files: this.files.length });
-    const list = this.files.map((f) => `<li>${f.name} · ${Math.round(f.bytes / 1024)} КБ</li>`).join('');
-    this._card('Спасибо!', `<p>Сохранено файлов: ${this.files.length}.</p><ul>${list}</ul><p>Они лежат в папке «Загрузки». Пришли их разработчику — по ним настраивается распознавание ударов.</p>`,
-      [['В игру', () => { location.search = ''; }, true]]);
+    const list = this.files.map((f) => `<li>${f.name} · ${Math.round(f.bytes / 1024)} KB</li>`).join('');
+    this._card('Thank you!', `<p>Files saved: ${this.files.length}.</p><ul>${list}</ul><p>Find them in your Downloads folder. Send them to the developer to help improve punch recognition.</p>`,
+      [['Play', () => { location.search = ''; }, true]]);
   }
 }

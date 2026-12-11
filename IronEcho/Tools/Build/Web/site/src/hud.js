@@ -2,8 +2,8 @@
 // banners, the referee count with the get-up prompt, and the result card with the three judges.
 const $h = (sel) => document.querySelector(sel);
 
-const METHOD = { 1: 'НОКАУТ', 2: 'РЕШЕНИЕ СУДЕЙ', 3: 'НИЧЬЯ', 4: 'ТЕХНИЧЕСКИЙ НОКАУТ' };
-const DECISION = { 1: 'единогласное', 2: 'раздельное', 3: 'большинством' };
+const METHOD = { 1: 'KNOCKOUT', 2: "JUDGES' DECISION", 3: 'DRAW', 4: 'TECHNICAL KNOCKOUT' };
+const DECISION = { 1: 'unanimous', 2: 'split', 3: 'majority' };
 
 export class Hud {
   constructor() {
@@ -64,10 +64,10 @@ export class Hud {
     this.el.training.hidden = !training;
     if (training) this.el.trainingHits.textContent = String(m.trainingHits);
     if (training) {
-      this.el.round.textContent = 'ТРЕНИРОВКА';
+      this.el.round.textContent = 'TRAINING';
       this.el.time.textContent = '∞';
     } else {
-      this.el.round.textContent = `РАУНД ${Math.max(1, m.round)}/${m.rounds}`;
+      this.el.round.textContent = `ROUND ${Math.max(1, m.round)}/${m.rounds}`;
       const secs = m.round > 0 ? Math.max(0, Math.ceil(m.roundTicksLeft / m.tickRate)) : roundSeconds;
       this.el.time.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
       this.el.time.classList.toggle('hot', secs <= 10 && m.phaseName === 'Fighting');
@@ -100,7 +100,7 @@ export class Hud {
   }
 
   combo(n) {
-    this.el.combo.textContent = `КОМБО ×${n}`;
+    this.el.combo.textContent = `COMBO ×${n}`;
     this.el.combo.classList.remove('on');
     void this.el.combo.offsetWidth;
     this.el.combo.classList.add('on');
@@ -146,27 +146,27 @@ export class Hud {
     const p = snap.player;
     const o = snap.opponent;
     const won = m.hasWinner && m.winner === 0;
-    const title = !m.hasWinner ? 'НИЧЬЯ' : won ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
+    const title = !m.hasWinner ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT';
     let how = METHOD[m.result] || '';
     if ((m.result === 2 || m.result === 3) && DECISION[m.decision]) how += ` (${DECISION[m.decision]})`;
     const winnerName = m.hasWinner ? (m.winner === 0 ? names[0] : names[1]) : '';
     const acc = (f) => (f.thrown > 0 ? Math.round((100 * f.landed) / f.thrown) : 0);
     const row = (label, a, b) => `<tr><td>${a}</td><th>${label}</th><td>${b}</td></tr>`;
-    const judges = [1, 2, 3].map((j) => `<div class="judge"><span>Судья ${j}</span><b>${m[`judge${j}Player`]} – ${m[`judge${j}Opponent`]}</b></div>`).join('');
+    const judges = [1, 2, 3].map((j) => `<div class="judge"><span>Judge ${j}</span><b>${m[`judge${j}Player`]} – ${m[`judge${j}Opponent`]}</b></div>`).join('');
     const showCards = m.result === 2 || m.result === 3;
     const r = this.el.results;
     r.querySelector('.res-title').textContent = title;
     r.querySelector('.res-title').className = `res-title ${won ? 'win' : m.hasWinner ? 'lose' : ''}`;
-    r.querySelector('.res-how').textContent = winnerName ? `${winnerName} · ${how} · раунд ${m.round}` : how;
+    r.querySelector('.res-how').textContent = winnerName ? `${winnerName} · ${how} · round ${m.round}` : how;
     r.querySelector('.res-judges').innerHTML = showCards ? judges : '';
     const chip = (label, value) => `<span>${label}<b>${value}</b></span>`;
-    r.querySelector('.res-chips').innerHTML = [chip('Точность', `${acc(p)}%`), chip('Попаданий', p.landed), chip('Блоков', p.blocksMade),
-      chip('Уклонов', p.dodgesMade), chip('Лучшее комбо', p.maxCombo), p.counterHits ? chip('Контрударов', p.counterHits) : ''].join('');
+    r.querySelector('.res-chips').innerHTML = [chip('Accuracy', `${acc(p)}%`), chip('Hits', p.landed), chip('Blocks', p.blocksMade),
+      chip('Slips', p.dodgesMade), chip('Best combo', p.maxCombo), p.counterHits ? chip('Counterpunches', p.counterHits) : ''].join('');
     r.querySelector('.res-stats').innerHTML = `<table><thead><tr><td>${names[0]}</td><th></th><td>${names[1]}</td></tr></thead><tbody>${[
-      row('Ударов', p.thrown, o.thrown), row('Попаданий', `${p.landed} (${acc(p)}%)`, `${o.landed} (${acc(o)}%)`),
-      row('Блоков', p.blocksMade, o.blocksMade), row('Уклонов', p.dodgesMade, o.dodgesMade),
-      row('Контрударов', p.counterHits, o.counterHits), row('Лучшее комбо', p.maxCombo, o.maxCombo),
-      row('Нокдаунов получено', p.knockdowns, o.knockdowns), row('Урон нанесён', p.totalDamage.toFixed(1), o.totalDamage.toFixed(1)),
+      row('Punches', p.thrown, o.thrown), row('Hits', `${p.landed} (${acc(p)}%)`, `${o.landed} (${acc(o)}%)`),
+      row('Blocks', p.blocksMade, o.blocksMade), row('Slips', p.dodgesMade, o.dodgesMade),
+      row('Counterpunches', p.counterHits, o.counterHits), row('Best combo', p.maxCombo, o.maxCombo),
+      row('Knockdowns taken', p.knockdowns, o.knockdowns), row('Damage dealt', p.totalDamage.toFixed(1), o.totalDamage.toFixed(1)),
     ].join('')}</tbody></table>`;
     r.hidden = false;
   }

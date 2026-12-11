@@ -1,6 +1,6 @@
 <title>IRON ECHO</title>
 <link rel="icon" href="@@FAVICON@@">
-<meta name="description" content="Robot boxing on the real IRON ECHO rules core: realistic IE-1 robots, pro ring, keyboard, touch or webcam.">
+<meta name="description" content="Cyborg boxing on the real IRON ECHO rules core: boxers in IE-1 robot armor, pro ring, keyboard, touch or webcam.">
 @@FONTS@@
 <style>
   :root {
@@ -247,7 +247,7 @@
   #vs-card .vs-title { display: block; margin-top: 2px; font: 700 15px/1.2 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
   #vs-card p { margin: 10px 0 0; font: 500 14px/1.4 var(--text); color: var(--ink); }
   #vs-card .vs-tip { color: #cfe0ff; }
-  #vs-card .vs-tip::before { content: 'Совет: '; font-weight: 700; }
+  #vs-card .vs-tip::before { content: 'Tip: '; font-weight: 700; }
   .cam-note { margin: 10px 0 0; padding: 10px 12px; border: 1px solid rgba(255,190,90,0.55); border-radius: 6px; background: rgba(255,170,60,0.10);
     color: #ffe2b8; font: 500 13px/1.4 var(--text); }
   .cam-how li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 10px; }
@@ -398,16 +398,16 @@
 </style>
 
 <div id="stage">
-  <canvas id="view" aria-label="Ринг IRON ECHO"></canvas>
+  <canvas id="view" aria-label="IRON ECHO ring"></canvas>
 
   <div id="hud" hidden>
     <div class="topbar">
       <div class="fighter p">
-        <div class="row"><span class="name" id="p-name">FORGE 07</span><span class="tag" id="p-gas" hidden>ВЫДОХСЯ</span><span class="kd" id="p-kd"></span></div>
+        <div class="row"><span class="name" id="p-name">FORGE 07</span><span class="tag" id="p-gas" hidden>EXHAUSTED</span><span class="kd" id="p-kd"></span></div>
         <div class="hpbar"><div class="trail" id="p-trail"></div><div class="fill" id="p-hp"></div></div>
         <div class="stbar"><i id="p-st"></i></div>
       </div>
-      <div class="clock"><div class="round" id="round">РАУНД 1/3</div><div class="time" id="time">1:30</div></div>
+      <div class="clock"><div class="round" id="round">ROUND 1/3</div><div class="time" id="time">1:30</div></div>
       <div class="fighter o">
         <div class="row"><span class="name" id="o-name">EMBER 13</span><span class="kd" id="o-kd"></span></div>
         <div class="hpbar"><div class="trail" id="o-trail"></div><div class="fill" id="o-hp"></div></div>
@@ -416,107 +416,107 @@
     </div>
     <div id="feed"></div>
     <div id="combo"></div>
-    <div id="training" hidden><span>ПОПАДАНИЙ</span><b id="training-hits">0</b></div>
+    <div id="training" hidden><span>HITS</span><b id="training-hits">0</b></div>
     <div id="banner"><div id="banner-main"></div><div id="banner-sub"></div></div>
     <div id="vs-card" hidden><img class="vs-pic" alt="" hidden><div class="vs-head"><span class="vs-n"></span><b class="vs-name"></b><span class="vs-title"></span></div><p class="vs-style"></p><p class="vs-tip"></p></div>
     <div id="count" hidden></div>
-    <div id="getup" hidden><b>ДЕРЖИ БЛОК, ЧТОБЫ ВСТАТЬ</b><div class="gbar"><div id="getup-fill"></div></div></div>
+    <div id="getup" hidden><b>HOLD BLOCK TO GET UP</b><div class="gbar"><div id="getup-fill"></div></div></div>
     <div id="flash"></div>
-    <div id="help" hidden><span><kbd>J</kbd><kbd>K</kbd>прямые</span><span><kbd>U</kbd><kbd>I</kbd>хуки</span><span><kbd>N</kbd><kbd>M</kbd>апперкоты</span><span><kbd>Пробел</kbd>блок</span><span><kbd>Q</kbd><kbd>E</kbd>уклон</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>шаги</span></div>
-    <button id="pause-btn" type="button">ПАУЗА</button>
+    <div id="help" hidden><span><kbd>J</kbd><kbd>K</kbd>straights</span><span><kbd>U</kbd><kbd>I</kbd>hooks</span><span><kbd>N</kbd><kbd>M</kbd>uppercuts</span><span><kbd>Space</kbd>block</span><span><kbd>Q</kbd><kbd>E</kbd>slip</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>footwork</span></div>
+    <button id="pause-btn" type="button">PAUSE</button>
   </div>
 
   <div id="pad" hidden>
-    <div class="cluster left"><button data-act="duck" class="small" type="button">НЫРОК</button><button data-act="left" type="button">◀</button><button data-act="block" class="big" type="button">БЛОК</button><button data-act="right" type="button">▶</button></div>
-    <div class="cluster right"><button data-act="hook" class="small" type="button">ХУК</button><button data-act="upper" class="small" type="button">АППЕР</button><button data-act="jab" class="big" type="button">ДЖЕБ</button><button data-act="cross" class="big" type="button">КРОСС</button></div>
+    <div class="cluster left"><button data-act="duck" class="small" type="button">DUCK</button><button data-act="left" type="button">◀</button><button data-act="block" class="big" type="button">BLOCK</button><button data-act="right" type="button">▶</button></div>
+    <div class="cluster right"><button data-act="hook" class="small" type="button">HOOK</button><button data-act="upper" class="small" type="button">UPPER</button><button data-act="jab" class="big" type="button">JAB</button><button data-act="cross" class="big" type="button">CROSS</button></div>
   </div>
 
   <div id="menu" class="panel">
    <div class="menu-main">
     <h1 class="brand">IRON <span>ECHO</span></h1>
-    <p class="lede">Бокс роботов твоим телом: бей перед камерой — робот повторяет. Читай замах соперника, закрывайся и бей, когда он раскрылся.</p>
-    <button class="go go-big" id="start-cam" type="button" hidden>В РИНГ<small>с веб-камерой: бей руками — робот повторяет</small></button>
+    <p class="lede">Cyborg boxing with your body: punch in front of the camera and your fighter repeats every move. Read your opponent's wind-up, cover up and strike the moment they open up.</p>
+    <button class="go go-big" id="start-cam" type="button" hidden>ENTER THE RING<small>with a webcam: punch for real and your fighter follows</small></button>
     <p class="cam-note" id="cam-note" hidden></p>
-    <button class="go go-big" id="start" type="button">В РИНГ</button>
-    <button class="menu-now" id="menu-now" type="button" title="Изменить в настройках"></button>
-    <div class="ladder" id="ladder" aria-label="Лестница соперников" hidden></div>
-    <nav class="menu-links" aria-label="Другие режимы">
-      <button type="button" id="to-tutorial">Обучение</button>
-      <button type="button" id="to-rating">Рейтинг</button>
-      <button type="button" id="to-online" title="Два игрока, два экрана">Онлайн-дуэль (бета)</button>
+    <button class="go go-big" id="start" type="button">ENTER THE RING</button>
+    <button class="menu-now" id="menu-now" type="button" title="Change in settings"></button>
+    <div class="ladder" id="ladder" aria-label="Opponent ladder" hidden></div>
+    <nav class="menu-links" aria-label="Other modes">
+      <button type="button" id="to-tutorial">Tutorial</button>
+      <button type="button" id="to-rating">Leaderboard</button>
+      <button type="button" id="to-online" title="Two players, two screens">Online duel (beta)</button>
     </nav>
     <p class="fine" id="menu-load" hidden></p>
     <div id="cam-offer" hidden>
-      <button class="ghost" id="cam-dl" type="button">ВЕРСИЯ С КАМЕРОЙ — СКАЧАТЬ</button>
-      <p class="fine" id="cam-dl-note">Бокс телом через веб-камеру. Один HTML-файл: сохрани и открой двойным щелчком в Chrome или Edge (нужен интернет для библиотек).</p>
+      <button class="ghost" id="cam-dl" type="button">DOWNLOAD THE CAMERA VERSION</button>
+      <p class="fine" id="cam-dl-note">Box with your body using a webcam. One HTML file: save it, then double-click to open in Chrome or Edge (internet required for libraries).</p>
     </div>
     <details id="menu-settings">
-    <summary>Настройки</summary>
-    <div class="opt" data-group="level"><span>Соперник</span><div class="seg">
-      <button type="button" data-value="-1">ЛЕСТНИЦА<small>6 соперников по очереди</small></button>
-      <button type="button" data-value="0">ЛЁГКИЙ<small>для первого боя</small></button>
-      <button type="button" data-value="1">НОРМАЛЬНЫЙ<small>читает серии</small></button>
-      <button type="button" data-value="2">СЛОЖНЫЙ<small>быстрый замах</small></button>
+    <summary>Settings</summary>
+    <div class="opt" data-group="level"><span>Opponent</span><div class="seg">
+      <button type="button" data-value="-1">LADDER<small>6 opponents in a row</small></button>
+      <button type="button" data-value="0">EASY<small>for your first bout</small></button>
+      <button type="button" data-value="1">NORMAL<small>reads combos</small></button>
+      <button type="button" data-value="2">HARD<small>fast wind-up</small></button>
     </div></div>
-    <div class="opt" data-group="mode"><span>Режим</span><div class="seg">
-      <button type="button" data-value="bout">БОЙ<small>3 раунда × 90 с</small></button>
-      <button type="button" data-value="short">КОРОТКИЙ<small>3 × 45 с</small></button>
-      <button type="button" data-value="training">ГРУША<small>без таймера</small></button>
+    <div class="opt" data-group="mode"><span>Mode</span><div class="seg">
+      <button type="button" data-value="bout">BOUT<small>3 rounds × 90 s</small></button>
+      <button type="button" data-value="short">SHORT<small>3 × 45 s</small></button>
+      <button type="button" data-value="training">PUNCHING BAG<small>no timer</small></button>
     </div></div>
-    <div class="opt" data-group="quality"><span>Графика</span><div class="seg">
-      <button type="button" data-value="high">ВЫСОКАЯ<small>тени от прожекторов</small></button>
-      <button type="button" data-value="low">БЫСТРАЯ<small>слабые ПК и телефоны</small></button>
+    <div class="opt" data-group="quality"><span>Graphics</span><div class="seg">
+      <button type="button" data-value="high">HIGH<small>spotlight shadows</small></button>
+      <button type="button" data-value="low">FAST<small>low-end PCs and phones</small></button>
     </div></div>
     @@CAMERA_MENU@@
-    <div class="opt" data-group="effects"><span>Эффекты</span><div class="seg">
-      <button type="button" data-value="full">ПОЛНЫЕ<small>тряска, наезд, замедление</small></button>
-      <button type="button" data-value="calm">СПОКОЙНЫЕ<small>без резких движений камеры</small></button>
+    <div class="opt" data-group="effects"><span>Effects</span><div class="seg">
+      <button type="button" data-value="full">FULL<small>shake, zoom, slow motion</small></button>
+      <button type="button" data-value="calm">CALM<small>no sudden camera moves</small></button>
     </div></div>
-    <div class="opt" data-group="fsStart"><span>Во весь экран при старте</span><div class="seg">
-      <button type="button" data-value="true">ДА<small>ринг на весь экран</small></button>
-      <button type="button" data-value="false">НЕТ<small>в окне браузера</small></button>
+    <div class="opt" data-group="fsStart"><span>Start in full screen</span><div class="seg">
+      <button type="button" data-value="true">YES<small>full-screen ring</small></button>
+      <button type="button" data-value="false">NO<small>in browser window</small></button>
     </div></div>
-    <p class="fine tools"><button id="sound" type="button" class="linkish">Звук: вкл</button> · <button type="button" class="linkish fs-toggle">Во весь экран</button> · <a class="linkish" href="?collect=1" title="Запись движений для настройки распознавания (только точки скелета, без видео)">Помочь улучшить камеру</a> · <button id="tele" type="button" class="linkish" title="Анонимно: этапы игры, скорость, ошибки. Без имён, адресов и видео">Статистика: вкл</button> · <a class="linkish" id="privacy-link" href="../privacy/" target="_blank" rel="noopener" hidden>Камера и данные</a> · <span class="ver">версия @@VERSION@@</span></p>
+    <p class="fine tools"><button id="sound" type="button" class="linkish">Sound: on</button> · <button type="button" class="linkish fs-toggle">Full screen</button> · <a class="linkish" href="?collect=1" title="Record movements to improve tracking (skeleton points only, no video)">Help improve camera tracking</a> · <button id="tele" type="button" class="linkish" title="Anonymous: game progress, performance and errors. No names, addresses or video">Analytics: on</button> · <a class="linkish" id="privacy-link" href="../privacy/" target="_blank" rel="noopener" hidden>Camera and data</a> · <span class="ver">version @@VERSION@@</span></p>
     </details>
    </div>
    <div class="menu-side">
-    <div class="opt" id="profile" style="margin-top:0" hidden><span>Ник · рейтинг боёв с ботом</span>
-      <div class="nick-row"><input id="nick" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Введи ник — бои пойдут в рейтинг"><button class="ghost" id="nick-ok" type="button">ОК</button></div>
+    <div class="opt" id="profile" style="margin-top:0" hidden><span>Nickname · bot bout rating</span>
+      <div class="nick-row"><input id="nick" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Enter a nickname to join ranked bouts"><button class="ghost" id="nick-ok" type="button">OK</button></div>
       <small class="note" id="nick-note"></small></div>
     @@DOWNLOAD_MENU@@
-    <details class="more-keys how-fold" id="how-fold"><summary>Как драться перед камерой</summary>
+    <details class="more-keys how-fold" id="how-fold"><summary>How to fight in front of the camera</summary>
     <ul class="tips cam-how" id="cam-how">
-      <li><b>Встань в 2–3 м</b><span>в кадре голова, плечи и руки до пояса</span></li>
-      <li><b>Джеб, кросс</b><span>резко выпрями руку к экрану</span></li>
-      <li><b>Хук</b><span>локоть к плечу, кулак по дуге</span></li>
-      <li><b>Апперкот</b><span>кулак снизу вверх</span></li>
-      <li><b>Блок</b><span>оба кулака к лицу</span></li>
-      <li><b>Уклон, нырок</b><span>наклонись вбок, присядь</span></li>
-      <li><b>Шаг</b><span>наклонись к экрану или от него</span></li>
+      <li><b>Stand 2–3 m away</b><span>head, shoulders and arms in view down to your waist</span></li>
+      <li><b>Jab, cross</b><span>snap your arm straight toward the screen</span></li>
+      <li><b>Hook</b><span>elbow up to shoulder height, fist in an arc</span></li>
+      <li><b>Uppercut</b><span>drive your fist upward</span></li>
+      <li><b>Block</b><span>both fists to your face</span></li>
+      <li><b>Slip, duck</b><span>lean sideways, bend your knees</span></li>
+      <li><b>Step</b><span>lean toward or away from the screen</span></li>
     </ul>
     </details>
-    <details class="more-keys" id="keys-fold"><summary>Без камеры: клавиши</summary>
+    <details class="more-keys" id="keys-fold"><summary>No camera: keys</summary>
     <div class="keys" style="margin-top:12px">
-      <kbd>J / K</kbd><span>джеб / кросс</span>
-      <kbd>U / I</kbd><span>хук левой / правой</span>
-      <kbd>N / M</kbd><span>апперкот (вблизи)</span>
-      <kbd>Пробел</kbd><span>блок</span>
-      <kbd>Q / E</kbd><span>уклон</span>
-      <kbd>W A S D</kbd><span>шаги</span>
+      <kbd>J / K</kbd><span>jab / cross</span>
+      <kbd>U / I</kbd><span>left / right hook</span>
+      <kbd>N / M</kbd><span>uppercut (close range)</span>
+      <kbd>Space</kbd><span>block</span>
+      <kbd>Q / E</kbd><span>slip</span>
+      <kbd>W A S D</kbd><span>footwork</span>
     </div>
     </details>
-    <details class="more-keys"><summary>Ещё приёмы и советы</summary>
+    <details class="more-keys"><summary>More moves and tips</summary>
     <div class="keys">
-      <kbd>Shift</kbd><span>+ удар — в корпус (отнимает дыхание)</span>
-      <kbd>C</kbd><span>нырок под хук (держать)</span>
-      <kbd>Мышь</kbd><span>ЛКМ — джеб, ПКМ — кросс</span>
-      <kbd>Esc</kbd><span>пауза</span>
+      <kbd>Shift</kbd><span>+ punch — to the body (drains stamina)</span>
+      <kbd>C</kbd><span>duck under a hook (hold)</span>
+      <kbd>Mouse</kbd><span>LMB — jab, RMB — cross</span>
+      <kbd>Esc</kbd><span>pause</span>
     </div>
     <ul class="tips">
-      <li><b>Уклон — в последний миг.</b> Визор соперника вспыхнул — удар летит. Ранний уклон удар догонит.</li>
-      <li><b>Контрудар.</b> Попади за миг до его удара — урон в полтора раза больше.</li>
-      <li><b>Дыши.</b> Полоска под здоровьем — дыхание. Пустая — удары слабые: сделай паузу.</li>
-      <li><b>От хука</b> — нырок или блок, <b>от апперкота</b> — уклон.</li>
+      <li><b>Slip at the last moment.</b> When the opponent's visor flashes, a punch is coming. Slip too early and it will follow you.</li>
+      <li><b>Counterpunch.</b> Land a split second before his punch for 1.5× damage.</li>
+      <li><b>Breathe.</b> The bar under your health is stamina. When it is empty your punches are weak: take a pause.</li>
+      <li><b>Against a hook</b>, duck or block; <b>against an uppercut</b>, slip.</li>
     </ul>
     </details>
    </div>
@@ -525,61 +525,61 @@
   <div id="menu-foe" aria-live="polite"><span class="mf-n"></span><b class="mf-name"></b><span class="mf-title"></span><p class="mf-style"></p><div class="mf-pips"></div></div>
 
   <div id="loading" class="panel" hidden>
-    <h2 class="brand" style="font-size:44px">ЗАГРУЗКА</h2>
+    <h2 class="brand" style="font-size:44px">LOADING</h2>
     <div class="bar"><div id="load-fill"></div></div>
-    <div id="load-label">Запуск…</div>
+    <div id="load-label">Starting…</div>
   </div>
 
   <div id="rating" class="panel" hidden>
-    <h2 class="brand" style="font-size:44px">РЕЙТИНГ</h2>
-    <p class="lede" style="margin-bottom:6px">Каждый бой с ботом меняет рейтинг по формуле Эло: победа над сложным ботом даёт больше, поражение от лёгкого стоит дороже. Бой засчитывается, только если сервер пересчитает его по записи. Выйти из начатого боя — поражение.</p>
-    <div class="opt" data-group="ladder"><span>Таблица</span><div class="seg">
-      <button type="button" data-value="keys">КЛАВИАТУРА<small>клавиши, мышь, сенсор</small></button>
-      <button type="button" data-value="camera">КАМЕРА<small>бокс телом</small></button>
+    <h2 class="brand" style="font-size:44px">LEADERBOARD</h2>
+    <p class="lede" style="margin-bottom:6px">Every bot bout changes your Elo rating: beating a hard bot earns more, losing to an easy bot costs more. Bouts count only after the server verifies the replay. Leaving a started bout counts as a loss.</p>
+    <div class="opt" data-group="ladder"><span>Leaderboard</span><div class="seg">
+      <button type="button" data-value="keys">KEYBOARD<small>keyboard, mouse, touch</small></button>
+      <button type="button" data-value="camera">CAMERA<small>body controls</small></button>
     </div></div>
     <div class="rt-table" id="rt-table"></div>
     <p class="fine" id="rt-me" style="margin-top:10px"></p>
-    <p class="fine" style="margin-top:8px"><button type="button" class="linkish" id="rt-copy">Скопировать код профиля</button> · <button type="button" class="linkish" id="rt-import">Ввести код профиля</button> <span id="rt-note"></span></p>
-    <button class="ghost" id="rt-back" type="button">НАЗАД</button>
+    <p class="fine" style="margin-top:8px"><button type="button" class="linkish" id="rt-copy">Copy profile code</button> · <button type="button" class="linkish" id="rt-import">Enter profile code</button> <span id="rt-note"></span></p>
+    <button class="ghost" id="rt-back" type="button">BACK</button>
   </div>
 
   <div id="online" class="panel" hidden>
-    <h2 class="brand" style="font-size:44px">ОНЛАЙН-ДУЭЛЬ</h2>
-    <p class="lede" style="margin-bottom:6px">Два человека, два экрана. Каждый играет с клавиатуры или камеры; по сети идут только вводы, бой считается одинаково у обоих.</p>
-    <button class="go" id="on-create" type="button" style="margin-top:10px">СОЗДАТЬ КОМНАТУ</button>
-    <div class="on-code" id="on-code" hidden><span>Код комнаты</span><b id="on-code-text">······</b>
-      <button class="ghost" id="on-copy" type="button">СКОПИРОВАТЬ ССЫЛКУ</button><small id="on-link"></small></div>
-    <div class="on-row"><input id="on-input" maxlength="6" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="ghost" id="on-join" type="button">ВОЙТИ</button></div>
-    <label class="on-video"><input type="checkbox" id="on-video" checked> Показывать моё видео сопернику (если играешь с камерой)</label>
-    <p class="on-status" id="on-status">Один создаёт комнату и присылает ссылку или код, второй открывает ссылку или вводит код.</p>
-    <button class="ghost" id="on-back" type="button">НАЗАД В МЕНЮ</button>
+    <h2 class="brand" style="font-size:44px">ONLINE DUEL</h2>
+    <p class="lede" style="margin-bottom:6px">Two players, two screens. Each can use a keyboard or camera; only inputs are sent over the network, and both devices simulate the same bout.</p>
+    <button class="go" id="on-create" type="button" style="margin-top:10px">CREATE ROOM</button>
+    <div class="on-code" id="on-code" hidden><span>Room code</span><b id="on-code-text">······</b>
+      <button class="ghost" id="on-copy" type="button">COPY LINK</button><small id="on-link"></small></div>
+    <div class="on-row"><input id="on-input" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false"><button class="ghost" id="on-join" type="button">JOIN</button></div>
+    <label class="on-video"><input type="checkbox" id="on-video" checked> Show my camera to my opponent (when using camera controls)</label>
+    <p class="on-status" id="on-status">One player creates a room and shares the link or code. The other opens the link or enters the code.</p>
+    <button class="ghost" id="on-back" type="button">BACK TO MENU</button>
   </div>
 
   <div id="pause" class="panel" hidden>
-    <h2 class="brand" style="font-size:52px">ПАУЗА</h2>
-    <button class="go" id="resume" type="button">ПРОДОЛЖИТЬ</button>
-    <div class="row2"><button class="ghost" id="restart" type="button">ЗАНОВО</button><button class="ghost" id="to-menu" type="button">МЕНЮ</button></div>
-    <button class="ghost" id="recal" type="button" hidden>ПЕРЕНАСТРОИТЬ КАМЕРУ<small>сдвинул ноутбук, сменился свет — 20 секунд</small></button>
-    <p class="fine tools"><button type="button" class="linkish fs-toggle">Во весь экран</button> · Esc — продолжить</p>
+    <h2 class="brand" style="font-size:52px">PAUSED</h2>
+    <button class="go" id="resume" type="button">RESUME</button>
+    <div class="row2"><button class="ghost" id="restart" type="button">RESTART</button><button class="ghost" id="to-menu" type="button">MENU</button></div>
+    <button class="ghost" id="recal" type="button" hidden>RECALIBRATE CAMERA<small>moved the laptop or the light changed — 20 seconds</small></button>
+    <p class="fine tools"><button type="button" class="linkish fs-toggle">Full screen</button> · Esc — resume</p>
   </div>
 
   <div id="results" class="panel" hidden>
     <img id="res-pic" class="res-pic" alt="" hidden>
-    <div class="res-title">ПОБЕДА</div>
+    <div class="res-title">VICTORY</div>
     <div class="res-how"></div>
     <div class="res-rating" id="res-rating"></div>
     <div class="res-judges"></div>
     <div class="res-chips"></div>
     <p class="res-tip" id="res-tip" hidden></p>
-    <div class="res-fb" id="res-fb" hidden><b>Что мешало в этом бою?</b> <small>анонимно, один тап</small>
-      <div class="fb-chips"><button type="button" data-fb="camera">Камера не видит удары</button><button type="button" data-fb="late">Удар с опозданием</button><button type="button" data-fb="hard">Соперник слишком сильный</button><button type="button" data-fb="easy">Слишком легко</button><button type="button" data-fb="unclear">Непонятно, что делать</button><button type="button" data-fb="slow">Тормозит</button><button type="button" data-fb="fine">Всё отлично</button></div>
-      <div class="nick-row" id="fb-more" hidden><input id="fb-text" type="text" maxlength="80" autocomplete="off" placeholder="Пара слов, без имён"><button class="ghost" id="fb-send" type="button">ОТПРАВИТЬ</button></div>
+    <div class="res-fb" id="res-fb" hidden><b>What got in your way this bout?</b> <small>anonymous, one tap</small>
+      <div class="fb-chips"><button type="button" data-fb="camera">Camera misses my punches</button><button type="button" data-fb="late">Punches land late</button><button type="button" data-fb="hard">Opponent too strong</button><button type="button" data-fb="easy">Too easy</button><button type="button" data-fb="unclear">Not sure what to do</button><button type="button" data-fb="slow">Laggy</button><button type="button" data-fb="fine">All good</button></div>
+      <div class="nick-row" id="fb-more" hidden><input id="fb-text" type="text" maxlength="80" autocomplete="off" placeholder="A few words, no names"><button class="ghost" id="fb-send" type="button">SEND</button></div>
       <small class="note" id="fb-note"></small></div>
-    <div class="res-nick" id="res-nick" hidden><b>Впиши ник — следующие бои попадут в общий рейтинг</b>
-      <div class="nick-row"><input id="res-nick-in" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Ник, 3–16 символов"><button class="ghost" id="res-nick-ok" type="button">ОК</button></div>
+    <div class="res-nick" id="res-nick" hidden><b>Enter a nickname to add your next bouts to the leaderboard</b>
+      <div class="nick-row"><input id="res-nick-in" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Nickname, 3–16 characters"><button class="ghost" id="res-nick-ok" type="button">OK</button></div>
       <small class="note" id="res-nick-note"></small></div>
-    <div class="res-row"><button class="go" id="rematch" type="button">РЕВАНШ</button><button class="ghost" id="res-up" type="button" hidden>СОПЕРНИК СИЛЬНЕЕ</button><button class="ghost" id="res-menu" type="button">МЕНЮ</button></div>
-    <details class="res-more"><summary>Вся статистика</summary><div class="res-stats"></div></details>
+    <div class="res-row"><button class="go" id="rematch" type="button">REMATCH</button><button class="ghost" id="res-up" type="button" hidden>TOUGHER OPPONENT</button><button class="ghost" id="res-menu" type="button">MENU</button></div>
+    <details class="res-more"><summary>All stats</summary><div class="res-stats"></div></details>
   </div>
 </div>
 

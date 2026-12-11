@@ -2,36 +2,37 @@
 // here is what the page shows of them: the name, the chassis and paint, one line on how it fights and one tip against it.
 // Progress is the player's own and stays in this browser.
 //
-// chassis: the robot the opponent is built on ('forge' = the sparring frame, 'ember' = the champion's); livery: RobotRig.setLivery
-// (hue turns the painted areas round the colour wheel, shell repaints the dark armour of the Ember frame), null = as baked.
+// chassis: the fighter the opponent is built on ('forge' = the blue-corner body, 'ember' = the champion's); livery: RobotRig.setLivery
+// (hue turns the armour's painted areas round the colour wheel, shell repaints its dark plates, gear repaints gloves and shorts),
+// null = as exported.
 // level: the bot level the rung is built on (the HUD and the telemetry name it); body: its body language (FighterAnimator.setStyle).
 
 export const LADDER = [
-  { id: 'bolt', name: 'БОЛТ', title: 'новичок', chassis: 'forge', level: 0,
-    livery: { hue: 0.616, sat: 0.8, glow: [0.9, 1.0, 0.55] }, body: { crouch: -0.03, lean: -4, bounce: 0.6, weave: 0.5, hz: 0.9 },
-    style: 'Бьёт джебом издалека, почти не защищается.',
-    tip: 'Отвечай кроссом сразу после его джеба: в этот миг он открыт.' },
-  { id: 'sledge', name: 'КУВАЛДА', title: 'панчер', chassis: 'forge', level: 0,
-    livery: { hue: 0.436, sat: 1.05, glow: [1.0, 0.75, 0.45] }, body: { crouch: 0.04, lean: 8, bounce: 0.5, weave: 0.4, hz: 0.75 },
-    style: 'Тяжёлые хуки с большим замахом, прёт вперёд. Держит удар.',
-    tip: 'Широкий замах — нырок или блок, потом твоя серия. Не размахивайся в ответ.' },
-  { id: 'mirror', name: 'ЗЕРКАЛО', title: 'контрпанчер', chassis: 'ember', level: 0,
-    livery: { hue: 0.5, sat: 0.9, shell: [0.42, 0.44, 0.47], shellMix: 0.9, glow: [0.6, 0.9, 1.0] },
+  { id: 'bolt', name: 'BOLT', title: 'rookie', chassis: 'forge', level: 0,
+    livery: { hue: 0.616, sat: 0.8, glow: [0.9, 1.0, 0.55], gear: [0.35, 0.42, 0.02] }, body: { crouch: -0.03, lean: -4, bounce: 0.6, weave: 0.5, hz: 0.9 },
+    style: 'Jabs from range and barely defends.',
+    tip: 'Fire a cross right after his jab: that is when he is open.' },
+  { id: 'sledge', name: 'SLEDGE', title: 'puncher', chassis: 'forge', level: 0,
+    livery: { hue: 0.436, sat: 1.05, glow: [1.0, 0.75, 0.45], gear: [0.55, 0.20, 0.0] }, body: { crouch: 0.04, lean: 8, bounce: 0.5, weave: 0.4, hz: 0.75 },
+    style: 'Heavy, looping hooks and always coming forward. Takes a punch.',
+    tip: 'Wide wind-up: duck or block, then throw your combo. Do not swing back wild.' },
+  { id: 'mirror', name: 'MIRROR', title: 'counterpuncher', chassis: 'ember', level: 0,
+    livery: { hue: 0.5, sat: 0.9, shell: [0.42, 0.44, 0.47], shellMix: 0.9, glow: [0.6, 0.9, 1.0], gear: [0.42, 0.44, 0.47] },
     body: { crouch: 0.01, bounce: 0.4, weave: 0.6, hz: 0.9, guard: 0.03 },
-    style: 'Ждёт твоего промаха, закрывается и отвечает.',
-    tip: 'Не бей в блок: финт джебом, удар в корпус, а главное — сразу после его удара.' },
-  { id: 'whirl', name: 'ВИХРЬ', title: 'танцор', chassis: 'forge', level: 1,
-    livery: { hue: 0.146, sat: 1.0, glow: [1.0, 0.5, 1.0] }, body: { crouch: -0.01, bounce: 1.8, weave: 1.8, hz: 1.25 },
-    style: 'Кружит, уклоняется и бьёт сериями лёгких ударов.',
-    tip: 'Хук догоняет уклон. Режь ринг шагом в сторону, а не гонись за ним.' },
-  { id: 'ram', name: 'ТАРАН', title: 'давящий', chassis: 'ember', level: 2,
-    livery: { hue: 0.3, sat: 0.85, shell: [0.045, 0.06, 0.03], shellMix: 0.85, glow: [0.7, 1.0, 0.5] },
+    style: 'Waits for you to miss, covers up and fires back.',
+    tip: 'Do not punch into his guard: feint with the jab, go to the body, and above all strike right after he punches.' },
+  { id: 'whirl', name: 'WHIRL', title: 'dancer', chassis: 'forge', level: 1,
+    livery: { hue: 0.146, sat: 1.0, glow: [1.0, 0.5, 1.0], gear: [0.34, 0.02, 0.32] }, body: { crouch: -0.01, bounce: 1.8, weave: 1.8, hz: 1.25 },
+    style: 'Circles, slips and throws flurries of light punches.',
+    tip: 'A hook follows a slip. Cut off the ring with side steps instead of chasing him.' },
+  { id: 'ram', name: 'RAM', title: 'pressure fighter', chassis: 'ember', level: 2,
+    livery: { hue: 0.3, sat: 0.85, shell: [0.045, 0.06, 0.03], shellMix: 0.85, glow: [0.7, 1.0, 0.5], gear: [0.03, 0.16, 0.04] },
     body: { crouch: 0.03, lean: 8, bounce: 0.8, weave: 0.7, hz: 1.1 },
-    style: 'Прижимает к канатам и бьёт в корпус, почти без пауз.',
-    tip: 'Не стой у канатов: шаг в сторону, а вплотную — апперкот.' },
-  { id: 'ember', name: 'EMBER 13', title: 'чемпион', chassis: 'ember', level: 2, livery: null,
-    style: 'Читает твою защиту и бьёт туда, что ты не прикрыл.',
-    tip: 'Меняй защиту: блок, уклон и нырок по очереди — он запоминает привычку.' },
+    style: 'Pins you on the ropes and works the body almost nonstop.',
+    tip: 'Stay off the ropes: step to the side, and up close throw the uppercut.' },
+  { id: 'ember', name: 'EMBER 13', title: 'champion', chassis: 'ember', level: 2, livery: null,
+    style: 'Reads your defense and hits whatever you leave open.',
+    tip: 'Mix up your defense: block, slip and duck in turn — he learns your habits.' },
 ];
 
 export const LADDER_KEY = 'ironecho.ladder';

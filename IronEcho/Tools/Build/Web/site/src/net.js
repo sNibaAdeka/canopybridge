@@ -24,8 +24,8 @@ function netLoadPeerJS() {
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = NET_PEERJS_URL;
-    s.onload = () => (globalThis.Peer ? resolve(globalThis.Peer) : reject(new Error('PeerJS не загрузился')));
-    s.onerror = () => reject(new Error('не удалось загрузить сетевую библиотеку (нет интернета?)'));
+    s.onload = () => (globalThis.Peer ? resolve(globalThis.Peer) : reject(new Error('PeerJS failed to load')));
+    s.onerror = () => reject(new Error('could not load the network library (no internet?)'));
     document.head.appendChild(s);
   });
 }
@@ -121,7 +121,7 @@ export class NetRoom {
       } catch (err) {
         peer.destroy();
         if (err && err.type === 'unavailable-id') continue;
-        throw new Error(err && err.type === 'network' || (err && err.message === 'timeout') ? 'нет связи с сетевым посредником (проверь интернет)' : String(err && err.message || err));
+        throw new Error(err && err.type === 'network' || (err && err.message === 'timeout') ? 'cannot reach the signaling server (check your internet)' : String(err && err.message || err));
       }
       this.peer = peer;
       this.code = code;
@@ -130,34 +130,34 @@ export class NetRoom {
         if (this.conn) { conn.on('open', () => { conn.send({ t: 'full' }); conn.close(); }); return; } // one opponent only
         this._attach(conn);
       });
-      peer.on('error', (err) => this._emit('error', `сеть: ${err.type || err.message || err}`));
+      peer.on('error', (err) => this._emit('error', `network: ${err.type || err.message || err}`));
       peer.on('disconnected', () => { try { peer.reconnect(); } catch { /* the room stays open without the broker */ } });
       return code;
     }
-    throw new Error('не удалось занять код комнаты, попробуй ещё раз');
+    throw new Error('could not reserve a room code, try again');
   }
 
   async join(rawCode) {
     const code = NET_NORMALIZE_CODE(rawCode);
-    if (code.length !== 6) throw new Error('код комнаты — 6 символов');
+    if (code.length !== 6) throw new Error('room codes have 6 characters');
     const Peer = await netLoadPeerJS();
     this.role = 'guest';
     this.code = code;
     const peer = new Peer(undefined, netPeerOptions());
     await new Promise((resolve, reject) => {
       peer.on('open', resolve);
-      peer.on('error', (err) => reject(new Error(err.type === 'network' ? 'нет связи с сетевым посредником (проверь интернет)' : String(err.type || err.message))));
-      setTimeout(() => reject(new Error('нет связи с сетевым посредником (проверь интернет)')), 15000);
+      peer.on('error', (err) => reject(new Error(err.type === 'network' ? 'cannot reach the signaling server (check your internet)' : String(err.type || err.message))));
+      setTimeout(() => reject(new Error('cannot reach the signaling server (check your internet)')), 15000);
     });
     this.peer = peer;
     this._listenCalls(peer);
     peer.on('error', (err) => {
-      if (err.type === 'peer-unavailable') this._emit('error', 'комната не найдена: проверь код');
-      else this._emit('error', `сеть: ${err.type || err.message || err}`);
+      if (err.type === 'peer-unavailable') this._emit('error', 'room not found: check the code');
+      else this._emit('error', `network: ${err.type || err.message || err}`);
     });
     const conn = peer.connect(NET_ID_PREFIX + code, { reliable: true, serialization: 'json' });
     this._attach(conn);
-    setTimeout(() => { if (!this.opened && !this.closed) this._emit('error', 'комната не отвечает: код неверный или соперник не в сети'); }, 15000);
+    setTimeout(() => { if (!this.opened && !this.closed) this._emit('error', 'room is not responding: invalid code or opponent offline'); }, 15000);
     return code;
   }
 
@@ -171,11 +171,11 @@ export class NetRoom {
       if (!msg || typeof msg !== 'object') return;
       if (msg.t === 'ping') { this.send({ t: 'pong', n: msg.n, ts: msg.ts }); return; }
       if (msg.t === 'pong') { this._pong(msg); return; }
-      if (msg.t === 'full') { this._emit('error', 'в комнате уже есть соперник'); return; }
+      if (msg.t === 'full') { this._emit('error', 'the room already has an opponent'); return; }
       this._emit('message', msg);
     });
     conn.on('close', () => { if (!this.closed) { this.closed = true; this._emit('close'); } });
-    conn.on('error', (err) => this._emit('error', `соединение: ${err.type || err.message || err}`));
+    conn.on('error', (err) => this._emit('error', `connection: ${err.type || err.message || err}`));
   }
 
   send(msg) {

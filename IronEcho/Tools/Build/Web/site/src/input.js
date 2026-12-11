@@ -17,8 +17,8 @@ const UPPER_RIGHT = 2048;
 // kick mask: 1 lead-leg mid kick, 2 rear-leg mid kick, 4 lead-leg low kick, 8 rear-leg low kick, 16 lead knee, 32 rear knee
 
 export const KEY_HELP = [
-  ['W / S', 'шаг вперёд / назад'], ['A / D', 'кружить влево / вправо'], ['J / K', 'джеб / кросс'], ['U / I', 'хук левой / правой'],
-  ['N / M', 'апперкот (вблизи)'], ['Shift', '+ J / K / U / I — в корпус'], ['Q / E', 'уклон'], ['C', 'нырок (держать)'], ['Пробел', 'блок'], ['Esc / P', 'пауза'],
+  ['W / S', 'step forward / back'], ['A / D', 'circle left / right'], ['J / K', 'jab / cross'], ['U / I', 'left / right hook'],
+  ['N / M', 'uppercut (close range)'], ['Shift', '+ J / K / U / I — to the body'], ['Q / E', 'slip'], ['C', 'duck (hold)'], ['Space', 'block'], ['Esc / P', 'pause'],
 ];
 const MOVE_KEYS = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', KeyA: 'left', KeyD: 'right' };
 

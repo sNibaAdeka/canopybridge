@@ -1,5 +1,4 @@
-// IE-1 rig for three.js: the contract skeleton exported by Tools/Blender/Realistic/export_web.py (rigid skin, one
-// UV atlas) plus a port of the analytic posing in robot.py (two-bone IK for arms and legs, torso/head frames).
+// Fighter rig for three.js: the contract skeleton (exported by Tools/Build/Web/human/export_humans.py) plus a port of the analytic posing in robot.py (two-bone IK for arms and legs, torso/head frames).
 // Poses are computed in Blender armature space (metres, robot faces +X, its left is +Y, Z up) exactly like the
 // renders, then converted to glTF/three space (Y up): (x, y, z) -> (x, z, -y).
 import * as THREE from 'three';
@@ -335,9 +334,11 @@ vec3 ieRecolor(vec3 c) {
 vec3 ieRecolorGlow(vec3 e) { vec3 h = ieHsv(e); return ieRgb(vec3(fract(h.x + ieHue), h.y, h.z)) * ieGlow; }
 `;
 
+const ARMOR_GLOW = 3.0; // as the IE-1 robots' lights were
+
 export class RobotRig {
-  // gltf: loaded GLB (mesh + skeleton, no material); maps: { map, normalMap, orm, emissiveMap } textures
-  constructor(gltf, maps, { name = 'robot', emissiveIntensity = 3.0 } = {}) {
+  // gltf: loaded GLB (a boxer: meshes, skeleton and its own materials; Tools/Build/Web/human/export_humans.py)
+  constructor(gltf, { name = 'fighter' } = {}) {
     this.name = name;
     this.root = new THREE.Group();
     this.root.name = name;
@@ -348,17 +349,19 @@ export class RobotRig {
       if (o.isSkinnedMesh) this.skinned.push(o);
     });
     if (!this.skinned.length) throw new Error(`${name}: no skinned mesh in GLB`);
-    this.baseEmissive = emissiveIntensity;
-    this.material = new THREE.MeshStandardMaterial({
-      map: maps.map, normalMap: maps.normalMap, aoMap: maps.orm, roughnessMap: maps.orm, metalnessMap: maps.orm,
-      emissiveMap: maps.emissiveMap, emissive: new THREE.Color(1, 1, 1), emissiveIntensity, roughness: 1.0,
-      metalness: 1.0, aoMapIntensity: 1.0, envMapIntensity: 1.0,
-    });
+    this.gear = [];
+    this.armor = []; // the robot armour's lights (chest core, forearm panels)
     for (const m of this.skinned) {
-      m.material = this.material;
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false; // bounds of the bind pose are wrong once posed
+      if (m.material.name === 'gear' && !this.gear.some((g) => g.material === m.material)) {
+        this.gear.push({ material: m.material, base: m.material.color.clone() });
+      }
+      if (m.material.name.startsWith('armor') && !this.armor.includes(m.material)) {
+        m.material.emissiveIntensity = ARMOR_GLOW;
+        this.armor.push(m.material);
+      }
     }
     const skeleton = this.skinned[0].skeleton;
     this.bones = {};
@@ -389,10 +392,16 @@ export class RobotRig {
     this.applyPose(computePose(POSE_DEFAULTS));
   }
 
-  // livery: { hue, sat, shell: [r, g, b] linear, shellMix, glow: [r, g, b] } (ladder.js) or null = the colours as baked
+  // livery (ladder.js): { hue, sat, shell: [r, g, b] linear, shellMix, glow: [r, g, b] } repaints the robot armour as it repainted
+  // the robots (hue turns the painted areas round the colour wheel, shell the dark plates); gear: [r, g, b] linear repaints gloves,
+  // shorts and waistband. null = the colours as exported.
   setLivery(livery) {
-    const u = this._livery || this._liveryUniforms();
     const l = livery || {};
+    for (const g of this.gear) {
+      if (l.gear) g.material.color.setRGB(...l.gear);
+      else g.material.color.copy(g.base);
+    }
+    const u = this._livery || this._liveryUniforms();
     u.ieHue.value = l.hue || 0;
     u.ieSat.value = l.sat === undefined ? 1 : l.sat;
     u.ieShellMix.value = l.shell ? (l.shellMix === undefined ? 1 : l.shellMix) : 0;
@@ -404,16 +413,27 @@ export class RobotRig {
     const u = { ieHue: { value: 0 }, ieSat: { value: 1 }, ieShell: { value: new THREE.Color(0, 0, 0) }, ieShellMix: { value: 0 },
       ieGlow: { value: new THREE.Color(1, 1, 1) } };
     this._livery = u;
-    this.material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, u);
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${LIVERY_GLSL}`)
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = ieRecolor(diffuseColor.rgb);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance = ieRecolorGlow(totalEmissiveRadiance);');
-    };
-    this.material.customProgramCacheKey = () => 'ironecho-livery';
-    this.material.needsUpdate = true;
+    for (const m of this.armor) {
+      m.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, u);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `#include <common>\n${LIVERY_GLSL}`)
+          .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = ieRecolor(diffuseColor.rgb);')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance = ieRecolorGlow(totalEmissiveRadiance);');
+      };
+      m.customProgramCacheKey = () => 'ironecho-livery';
+      m.needsUpdate = true;
+    }
     return u;
+  }
+
+  // k 0..1: the armour lights flare and the gloves light up in their own colour (the bot's "punch coming" cue)
+  setGlow(k) {
+    for (const m of this.armor) m.emissiveIntensity = ARMOR_GLOW * (1 + 4.5 * k);
+    for (const g of this.gear) {
+      g.material.emissive.copy(g.material.color);
+      g.material.emissiveIntensity = 1.8 * k;
+    }
   }
 
   // D: deform per bone in Blender space (computePose output).

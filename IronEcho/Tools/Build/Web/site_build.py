@@ -17,7 +17,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-GAME_VERSION = "1.12.0"  # shown in the menu, the Windows app and the website
+GAME_VERSION = "1.13.0"  # shown in the menu, the Windows app and the website
 HEAD_RENDER = Path(__file__).resolve().parents[3] / "Docs" / "Reports" / "2026-10-04_head_gloves_v3" / "head_closeup.jpg"
 MODULES = ["core", "rig", "anim", "arena", "fx", "audio", "input", "hud", "main"]
 CAMERA_MODULES = ["pose"]
@@ -35,13 +35,6 @@ TEXTURES = {
     "T_Venue_Pano.jpg": ("T_Venue_Pano.png", 4096, 84),
     "T_Ring_Canvas.jpg": ("T_Ring_Canvas.png", 2048, 86),
 }
-for _lv in ("Forge", "Ember"):
-    TEXTURES.update({
-        f"T_IE1_{_lv}_BaseColor.jpg": (f"T_IE1_{_lv}_BaseColor.png", 2048, 88),
-        f"T_IE1_{_lv}_Normal.jpg": (f"T_IE1_{_lv}_Normal.png", 2048, 92),
-        f"T_IE1_{_lv}_ORM.jpg": (f"T_IE1_{_lv}_ORM.png", 1024, 88),
-        f"T_IE1_{_lv}_Emissive.jpg": (f"T_IE1_{_lv}_Emissive.png", 1024, 90),
-    })
 MESHES = ["IE1_Forge.glb", "IE1_Ember.glb"]
 
 IMPORT_RE = re.compile(r"^import\s.+?from\s+['\"](.+?)['\"];\s*$", re.M)
@@ -85,26 +78,14 @@ def convert_textures(assets: Path, out: Path) -> list[str]:
 
 
 def pack_meshes(assets: Path, out: Path) -> list[str]:
-    """Quantise vertex data (KHR_mesh_quantization, read natively by three.js GLTFLoader; no decoder, no wasm)."""
-    gltfpack = os.environ.get("IRONECHO_GLTFPACK") or shutil.which("gltfpack")
+    """Copy the boxers' GLBs next to the page."""
     done = []
     for name in MESHES:
         src = assets / name
         if not src.exists():
             print(f"  [skip] {name} (not built yet)")
             continue
-        dst = out / name
-        if gltfpack:
-            # -kv: keep UVs although the GLB carries no material (the page builds it); -vtf: float UVs (no texture
-            # transform needed); -vn 10: 10-bit normals, smooth highlights on the curved armour.
-            # Plain (quantised, read natively by GLTFLoader) + .mo.glb (meshopt, needs the WebAssembly decoder).
-            base = [gltfpack, "-i", str(src), "-kn", "-kv", "-vtf", "-vn", "10"]
-            if gltfpack.endswith(".js"):
-                base.insert(0, "node")
-            subprocess.run(base + ["-o", str(dst)], check=True)
-            subprocess.run(base + ["-cc", "-o", str(out / name.replace(".glb", ".mo.glb"))], check=True)
-        else:
-            shutil.copy2(src, dst)
+        shutil.copy2(src, out / name)  # boxers carry their materials and textures: shipped as exported
         done.append(name)
     return done
 
@@ -113,14 +94,9 @@ def compress_for_camera(assets: Path, site_assets: Path, out: Path) -> None:
     from PIL import Image
 
     for name in MESHES:
-        mo = name.replace(".glb", ".mo.glb")
-        if (site_assets / mo).exists():
-            shutil.copy2(site_assets / mo, out / mo)
+        shutil.copy2(site_assets / name, out / name)
     for p in site_assets.glob("*.jpg"):
-        if "_BaseColor" in p.name:
-            Image.open(p).convert("RGB").save(out / p.name, "JPEG", quality=80, optimize=True, progressive=True)
-        else:
-            shutil.copy2(p, out / p.name)
+        shutil.copy2(p, out / p.name)
 
 
 # 1.12: Oswald for the display type: Barlow Condensed has no Cyrillic, so every Russian heading fell back to a wide system font
@@ -176,28 +152,28 @@ def page(template: str, core_dir: Path, game_js: str, *, assets_script: str = ""
 
 
 def full_document(fragment: str) -> str:
-    return ("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
+    return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
             "content=\"width=device-width,initial-scale=1,viewport-fit=cover\"></head><body>\n" + fragment + "\n</body></html>\n")
 
 
-CAMERA_MENU = """<div class="opt" data-group="control"><span>Управление</span><div class="seg">
-      <button type="button" data-value="keys">КЛАВИАТУРА<small>и мышь</small></button>
-      <button type="button" data-value="camera">КАМЕРА<small>бокс телом</small></button>
-      <button type="button" data-value="phone" hidden>ТЕЛЕФОН<small>как камера</small></button>
+CAMERA_MENU = """<div class="opt" data-group="control"><span>Controls</span><div class="seg">
+      <button type="button" data-value="keys">KEYBOARD<small>and mouse</small></button>
+      <button type="button" data-value="camera">CAMERA<small>body controls</small></button>
+      <button type="button" data-value="phone" hidden>PHONE<small>as camera</small></button>
     </div></div>
-    <div class="opt" data-group="stance"><span>Стойка (для камеры)</span><div class="seg">
-      <button type="button" data-value="orthodox">ПРАВША<small>левая рука впереди — джеб</small></button>
-      <button type="button" data-value="southpaw">ЛЕВША<small>правая рука впереди — джеб</small></button>
+    <div class="opt" data-group="stance"><span>Stance (camera)</span><div class="seg">
+      <button type="button" data-value="orthodox">ORTHODOX<small>left hand forward — jab</small></button>
+      <button type="button" data-value="southpaw">SOUTHPAW<small>right hand forward — jab</small></button>
     </div></div>
-    <div class="opt" data-group="tracking"><span>Точность камеры</span><div class="seg">
-      <button type="button" data-value="full">ОБЫЧНАЯ<small>быстрее</small></button>
-      <button type="button" data-value="heavy">ВЫСОКАЯ<small>точнее, ~30 МБ</small></button>
+    <div class="opt" data-group="tracking"><span>Camera accuracy</span><div class="seg">
+      <button type="button" data-value="full">STANDARD<small>faster</small></button>
+      <button type="button" data-value="heavy">HIGH<small>more precise, ~30 MB</small></button>
     </div></div>
-    <div class="opt" data-group="camera2" hidden><span>Вторая камера (опытная)</span><div class="seg">
-      <button type="button" data-value="off">НЕТ<small>одна камера</small></button>
-      <button type="button" data-value="phone">+ ТЕЛЕФОН<small>бой не ждёт, сам отключится</small></button>
-      <button type="button" data-value="phone-precise">+ ТЕЛЕФОН<small>точнее, +0.2 с</small></button>
-      <button type="button" data-value="phones">2 ТЕЛЕФОНА<small>без веб-камеры</small></button>
+    <div class="opt" data-group="camera2" hidden><span>Second camera (experimental)</span><div class="seg">
+      <button type="button" data-value="off">NO<small>one camera</small></button>
+      <button type="button" data-value="phone">+ PHONE<small>joins during play, auto-disconnects</small></button>
+      <button type="button" data-value="phone-precise">+ PHONE<small>more precise, +0.2 s</small></button>
+      <button type="button" data-value="phones">2 PHONES<small>no webcam needed</small></button>
     </div></div>"""
 
 
@@ -246,8 +222,8 @@ def build_site(project: Path, here: Path, out_root: Path) -> None:
         # public single page (one HTML that a host can import from a URL): the same game plus a link to the Windows app
         download_url = os.environ.get("IRONECHO_DOWNLOAD_URL")
         if download_url:
-            menu = (f'<a class="ghost dl-win" href="{download_url}" download>СКАЧАТЬ ДЛЯ WINDOWS<small>IronEcho.exe, '
-                    'без интернета</small></a>')
+            menu = (f'<a class="ghost dl-win" href="{download_url}" download>DOWNLOAD FOR WINDOWS<small>IronEcho.exe, '
+                    'offline</small></a>')
             public = full_document(page(template, core_dir, game_cam, assets_script=PUBLIC_DEPS + assets_script, camera_menu=CAMERA_MENU,
                                         download_menu=menu))
             (out_root / "IronEcho-Public.html").write_text(public, encoding="utf-8")
@@ -367,8 +343,8 @@ def build_standalone(project: Path, here: Path, out_root: Path) -> Path | None:
     (out / "index.html").write_text(doc, encoding="utf-8")
     download_url = os.environ.get("IRONECHO_DOWNLOAD_URL")
     if download_url:  # the website's own copy of the page (public_build.build_release serves it as /play/index.html)
-        menu = (f'<a class="ghost dl-win" href="{download_url}" download>СКАЧАТЬ ДЛЯ WINDOWS<small>IronEcho.exe, '
-                'без интернета</small></a>')
+        menu = (f'<a class="ghost dl-win" href="{download_url}" download>DOWNLOAD FOR WINDOWS<small>IronEcho.exe, '
+                'offline</small></a>')
         site_doc = full_document(page(template, out_root / "core", game, assets_script=SITE_DEPS, camera_menu=CAMERA_MENU,
                                       fonts=fonts, importmap=LOCAL_IMPORTMAP, download_menu=menu))
         (out_root / "standalone_site.html").write_text(site_doc, encoding="utf-8")

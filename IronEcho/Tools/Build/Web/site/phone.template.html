@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>IRON ECHO · камера телефона</title>
+<title>IRON ECHO · phone camera</title>
 <meta name="robots" content="noindex">
 <style>
   :root { color-scheme: dark; --bg: #07080a; --ink: #e7eaef; --dim: #9aa3ae; --blue: #3f7dff; --good: #5ee08a; --bad: #ff5a4a; --amber: #ffb23f; }
@@ -30,18 +30,18 @@
 </head>
 <body>
 <main>
-  <h1>IRON <span>ECHO</span> · КАМЕРА</h1>
-  <div class="view"><video id="v" playsinline muted autoplay></video><div class="badge off" id="badge">нет связи</div></div>
-  <div id="st">Нажми «Включить камеру» и разреши доступ.</div>
+  <h1>IRON <span>ECHO</span> · CAMERA</h1>
+  <div class="view"><video id="v" playsinline muted autoplay></video><div class="badge off" id="badge">disconnected</div></div>
+  <div id="st">Tap “Enable camera” and allow access.</div>
   <div class="row">
-    <button class="main" id="go" type="button">ВКЛЮЧИТЬ КАМЕРУ</button>
-    <button id="flip" type="button" hidden>СМЕНИТЬ КАМЕРУ</button>
+    <button class="main" id="go" type="button">ENABLE CAMERA</button>
+    <button id="flip" type="button" hidden>SWITCH CAMERA</button>
   </div>
   <ol>
-    <li>Поставь телефон на опору в 2–3 м от места, где будешь драться.</li>
-    <li>Видно должно быть тебя от головы до бёдер (лучше и ноги), без яркого окна за спиной.</li>
-    <li>Если играешь с веб-камерой компьютера: телефон ставь так, чтобы он смотрел на тебя под углом около 45° к веб-камере, не строго сбоку и не рядом с ней. Строго сбоку нейросеть путает левую и правую руку.</li>
-    <li>Не двигай телефон во время игры. Экран можно не трогать: он не погаснет.</li>
+    <li>Secure your phone on a support 2–3 m from where you will box.</li>
+    <li>Keep your head and hips in view (ideally your legs too), without a bright window behind you.</li>
+    <li>If you also use your computer webcam, place the phone at an angle of about 45° to the webcam, rather than directly beside or next to it. A full side view can confuse left and right arm tracking.</li>
+    <li>Keep the phone still during the game. You do not need to touch the screen: it will stay awake.</li>
   </ol>
   <small id="info"></small>
 </main>
@@ -62,10 +62,10 @@
   let wake = null;
   let stopped = false;
 
-  if (code.length !== 6) { say('Ссылка неполная: открой ссылку или QR-код из игры (в ней есть код комнаты).', 'err'); $('go').disabled = true; return; }
-  if (!window.Peer) { say('Не загрузилась сетевая библиотека. Проверь интернет на телефоне.', 'err'); $('go').disabled = true; return; }
+  if (code.length !== 6) { say('Incomplete link: use the link or QR code from the game, which includes the room code.', 'err'); $('go').disabled = true; return; }
+  if (!window.Peer) { say('Network library failed to load. Check your phone\'s internet connection.', 'err'); $('go').disabled = true; return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    say('Браузер не даёт доступ к камере: нужна защищённая страница (https) и современный Safari/Chrome.', 'err');
+    say('Camera access is unavailable: use a secure page (https) and a recent version of Safari or Chrome.', 'err');
     $('go').disabled = true;
     return;
   }
@@ -86,7 +86,7 @@
     v.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
     await v.play().catch(() => {});
     const s = track.getSettings();
-    $('info').textContent = `${s.width || '?'}×${s.height || '?'} · ${Math.round(s.frameRate || 0)} к/с · камера: ${facing === 'user' ? 'фронтальная' : 'основная'}`;
+    $('info').textContent = `${s.width || '?'}×${s.height || '?'} · ${Math.round(s.frameRate || 0)} fps · camera: ${facing === 'user' ? 'front' : 'main'}`;
   }
 
   function tune(c) { // keep the frame rate when the network is tight: shrink the picture, not the speed
@@ -104,7 +104,7 @@
 
   function connect() {
     if (stopped || !peer || peer.destroyed) return;
-    badge('соединяюсь…', 'wait');
+    badge('connecting…', 'wait');
     if (call) { try { call.close(); } catch { /* ignore */ } }
     call = peer.call(HOST_ID, stream, { metadata: { slot } });
     const mine = call;
@@ -114,41 +114,41 @@
       const state = pc() && pc().iceConnectionState;
       if (state === 'connected' || state === 'completed') {
         if (!mine.live) { mine.live = true; tune(mine); }
-        badge('в эфире', 'on');
-        say('Готово: камера подключена к игре. Возвращайся к компьютеру и встань перед телефоном.', 'ok');
+        badge('live', 'on');
+        say('Ready: your camera is connected to the game. Return to your computer and stand in front of the phone.', 'ok');
       } else if (state === 'failed' || state === 'closed' || state === 'disconnected') {
         clearInterval(watch);
-        badge('связь потеряна', 'off');
-        say('Связь с игрой потеряна, подключаюсь снова…', 'err');
+        badge('connection lost', 'off');
+        say('Connection to the game lost, reconnecting…', 'err');
         setTimeout(connect, 1500);
       }
     }, 500);
-    mine.on('close', () => { if (mine === call && !stopped) { clearInterval(watch); badge('связь потеряна', 'off'); setTimeout(connect, 1500); } });
+    mine.on('close', () => { if (mine === call && !stopped) { clearInterval(watch); badge('connection lost', 'off'); setTimeout(connect, 1500); } });
     mine.on('error', () => {});
   }
 
   async function start() {
     $('go').disabled = true;
-    say('Включаю камеру…');
+    say('Starting camera…');
     try {
       await openCamera();
     } catch (err) {
-      say(err && err.name === 'NotAllowedError' ? 'Доступ к камере запрещён: разреши его в настройках браузера для этой страницы и нажми снова.' : `Камера не открылась: ${err && err.message || err}`, 'err');
+      say(err && err.name === 'NotAllowedError' ? 'Camera access denied: allow it in your browser settings for this page, then try again.' : `Camera did not start: ${err && err.message || err}`, 'err');
       $('go').disabled = false;
       return;
     }
     holdScreen();
     $('flip').hidden = false;
     $('go').hidden = true;
-    say('Соединяюсь с игрой…');
+    say('Connecting to game…');
     peer = new Peer(undefined, Object.assign({
       debug: 0,
       config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] },
     }, globalThis.IRONECHO_NET || {}));
     peer.on('open', connect);
     peer.on('error', (err) => {
-      if (err.type === 'peer-unavailable') { badge('ищу игру…', 'wait'); say('Игра с таким кодом не найдена. Открыта ли страница игры на компьютере с вкладкой «Вторая камера»? Пробую снова…', 'err'); setTimeout(connect, 2000); }
-      else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') { badge('нет сети', 'off'); say('Нет связи с сетью. Проверь интернет на телефоне.', 'err'); }
+      if (err.type === 'peer-unavailable') { badge('looking for game…', 'wait'); say('No game found for this code. Is the game open on your computer with the “Second camera” panel visible? Retrying…', 'err'); setTimeout(connect, 2000); }
+      else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') { badge('offline', 'off'); say('No network connection. Check your phone\'s internet connection.', 'err'); }
     });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch { /* ignore */ } });
   }
@@ -156,7 +156,7 @@
   $('go').addEventListener('click', start);
   $('flip').addEventListener('click', async () => {
     facing = facing === 'user' ? 'environment' : 'user';
-    try { await openCamera(); connect(); } catch (err) { facing = facing === 'user' ? 'environment' : 'user'; say(`Не получилось сменить камеру: ${err && err.message || err}`, 'err'); }
+    try { await openCamera(); connect(); } catch (err) { facing = facing === 'user' ? 'environment' : 'user'; say(`Could not switch cameras: ${err && err.message || err}`, 'err'); }
   });
   window.addEventListener('pagehide', () => { stopped = true; try { if (peer) peer.destroy(); } catch { /* ignore */ } });
 })();

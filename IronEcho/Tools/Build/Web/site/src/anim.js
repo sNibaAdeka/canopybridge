@@ -656,8 +656,8 @@ export class FighterAnimator {
     this.poseMemo = this.poseMemo || {};
     this.lastPose = P; // the pose as solved this frame (tests read it: Tests/Web/selfcheck.js)
     this.rig.applyPose(computePose(P, this.poseMemo, dt));
-    // visor LEDs flare while the bot loads a punch: a readable "now!" for a human 2 m from the screen
+    // the gloves light up while the bot loads a punch: a readable "now!" for a human 2 m from the screen
     this.glow = (this.glow || 0) + ((this.telegraph > 0 ? 1 : 0) - (this.glow || 0)) * Math.min(1, dt * 18);
-    this.rig.material.emissiveIntensity = this.rig.baseEmissive * (1 + 4.5 * this.glow);
+    this.rig.setGlow(this.glow);
   }
 }

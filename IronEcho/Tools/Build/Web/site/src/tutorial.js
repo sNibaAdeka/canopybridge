@@ -6,31 +6,31 @@ const TUT_KIND = { straight: 0, hook: 4 };
 
 // control: 'keys' | 'touch' | 'camera'; a step without text for a control is skipped for it (touch has no footwork)
 export const TUTORIAL_STEPS = [
-  { id: 'jab', title: 'ДЖЕБ', need: 2, keys: 'Нажми J', touch: 'Жми ДЖЕБ', camera: 'Резко выпрями левую руку к экрану',
-    hint: 'Быстрый прямой левой: дальний и дешёвый по силам.',
+  { id: 'jab', title: 'JAB', need: 2, keys: 'Press J', touch: 'Tap JAB', camera: 'Extend your left arm sharply toward the screen',
+    hint: 'A quick left straight: long reach, low stamina cost.',
     event: (e) => e.typeName === 'AttackStarted' && e.kind === TUT_KIND.straight && e.hand === 0 },
-  { id: 'cross', title: 'КРОСС', need: 2, keys: 'Нажми K', touch: 'Жми КРОСС', camera: 'Выпрями правую руку к экрану',
-    hint: 'Прямой правой: сильнее джеба, но дольше возвращается.',
+  { id: 'cross', title: 'CROSS', need: 2, keys: 'Press K', touch: 'Tap CROSS', camera: 'Extend your right arm toward the screen',
+    hint: 'A right straight: stronger than a jab, but slower to recover.',
     event: (e) => e.typeName === 'AttackStarted' && e.kind === TUT_KIND.straight && e.hand === 1 },
-  { id: 'block', title: 'БЛОК', hold: 0.45, keys: 'Держи Пробел', touch: 'Держи БЛОК', camera: 'Подними оба кулака к лицу и держи',
-    hint: 'Блок гасит прямые и хуки, но тратит дыхание.',
+  { id: 'block', title: 'BLOCK', hold: 0.45, keys: 'Hold Space', touch: 'Hold BLOCK', camera: 'Raise both fists to your face and hold',
+    hint: 'Blocking stops straights and hooks, but drains stamina.',
     event: (e) => e.typeName === 'BlockStarted', snap: (p) => p.blocking > 0.5 },
-  { id: 'slip', title: 'УКЛОН', need: 2, keys: 'Нажми Q или E', touch: 'Жми ◀ или ▶', camera: 'Наклонись вбок, не сходя с места',
-    hint: 'Уходи в последний миг, когда визор соперника вспыхнул.',
+  { id: 'slip', title: 'SLIP', need: 2, keys: 'Press Q or E', touch: 'Tap ◀ or ▶', camera: 'Lean sideways without stepping',
+    hint: 'Move at the last moment, when the opponent\'s visor flashes.',
     event: (e) => e.typeName === 'DodgeStarted' },
-  { id: 'hook', title: 'ХУК', need: 1, keys: 'Нажми U', touch: 'Жми ХУК', camera: 'Боковой удар левой: локоть в сторону, кулак по дуге',
-    hint: 'Хук догоняет уклон. Вблизи — сильнейший удар.',
+  { id: 'hook', title: 'HOOK', need: 1, keys: 'Press U', touch: 'Tap HOOK', camera: 'Left hook: elbow out, swing your fist in an arc',
+    hint: 'A hook follows a slip. Your strongest punch at close range.',
     event: (e) => e.typeName === 'AttackStarted' && e.kind === TUT_KIND.hook },
-  { id: 'step', title: 'ШАГ', distance: 0.25, keys: 'W — вперёд, S — назад', camera: 'Наклонись к экрану — робот шагнёт вперёд',
-    hint: 'Издалека удар не достаёт, вплотную — вязнет. Держи дистанцию ногами.' },
+  { id: 'step', title: 'STEP', distance: 0.25, keys: 'W — forward, S — back', camera: 'Lean toward the screen — your fighter steps forward',
+    hint: 'Too far and punches fall short; too close and they get smothered. Use footwork to keep your distance.' },
 ];
 
 export const TUTORIAL_KEY = 'ironecho.tutorial'; // 'done' | 'skipped'
 
-// 1.11: for a southpaw (right hand forward) the camera texts name the other hand: «левую» <-> «правую» and so on
-const HAND_SWAP = { левую: 'правую', правую: 'левую', левой: 'правой', правой: 'левой', левая: 'правая', правая: 'левая' };
+// 1.11: for a southpaw (right hand forward) the camera texts name the other hand: "left" <-> "right"
+const HAND_SWAP = { left: 'right', right: 'left' };
 // (no look-behind in the pattern: Safari before 16.4 rejects it, and a syntax error here would stop the whole game)
-export const mirrorHands = (text) => text.replace(/(^|[^а-яё])(левую|правую|левой|правой|левая|правая)(?![а-яё])/gi, (_, pre, w) => {
+export const mirrorHands = (text) => text.replace(/(^|[^a-z])(left|right)(?![a-z])/gi, (_, pre, w) => {
   const m = HAND_SWAP[w.toLowerCase()];
   return pre + (w[0] === w[0].toUpperCase() ? m[0].toUpperCase() + m.slice(1) : m);
 });
@@ -89,7 +89,7 @@ export class Tutorial {
     if (this.el) this.el.next.hidden = this.stepTime < 12; // a step that will not register (camera) must not lock the player in
   }
 
-  // "Дальше": move on without the step
+  // "Next": move on without the step
   next() { if (!this.finished) this._pass(true); }
 
   skip() {
@@ -123,8 +123,8 @@ export class Tutorial {
     const box = document.createElement('div');
     box.id = 'tut';
     box.innerHTML = '<span class="tut-n"></span><b class="tut-t"></b><div class="tut-do"></div><small class="tut-h"></small>'
-      + '<div class="tut-dots"></div><div class="tut-btns"><button type="button" class="linkish tut-next" hidden>Дальше</button>'
-      + '<button type="button" class="linkish tut-skip">Пропустить обучение</button></div>';
+      + '<div class="tut-dots"></div><div class="tut-btns"><button type="button" class="linkish tut-next" hidden>Next</button>'
+      + '<button type="button" class="linkish tut-skip">Skip tutorial</button></div>';
     root.appendChild(box);
     const el = { root: box, n: box.querySelector('.tut-n'), t: box.querySelector('.tut-t'), do: box.querySelector('.tut-do'),
       h: box.querySelector('.tut-h'), dots: box.querySelector('.tut-dots'), next: box.querySelector('.tut-next') };
@@ -138,9 +138,9 @@ export class Tutorial {
     if (!el) return;
     if (this.finished) {
       el.root.classList.add('done');
-      el.n.textContent = 'ОБУЧЕНИЕ';
-      el.t.textContent = this.outcome === 'done' ? 'ГОТОВО!' : 'ПРОПУЩЕНО';
-      el.do.textContent = this.outcome === 'done' ? 'Теперь — короткий бой с лёгким соперником' : '';
+      el.n.textContent = 'TUTORIAL';
+      el.t.textContent = this.outcome === 'done' ? 'READY!' : 'SKIPPED';
+      el.do.textContent = this.outcome === 'done' ? 'Next: a short bout with an easy opponent' : '';
       el.h.textContent = '';
       el.next.hidden = true;
       el.root.querySelector('.tut-skip').hidden = true;
@@ -148,11 +148,11 @@ export class Tutorial {
     }
     const s = this.step;
     el.root.classList.remove('done');
-    el.n.textContent = `ОБУЧЕНИЕ · ${this.index + 1} из ${this.steps.length}`;
+    el.n.textContent = `TUTORIAL · ${this.index + 1} of ${this.steps.length}`;
     el.t.textContent = s.title;
     const left = (s.need || 1) - this.count;
     const say = (x) => (this.southpaw ? mirrorHands(x) : x);
-    el.do.textContent = say(s[this.control]) + (s.need > 1 && left > 0 ? ` · ещё ${left}` : '');
+    el.do.textContent = say(s[this.control]) + (s.need > 1 && left > 0 ? ` · ${left} more` : '');
     el.h.textContent = say(s.hint);
     el.dots.textContent = '';
     this.steps.forEach((_, i) => { const d = document.createElement('i'); if (i < this.index) d.className = 'on'; else if (i === this.index) d.className = 'now'; el.dots.append(d); });
@@ -168,16 +168,16 @@ export function resultTip(st, me, foe, { won = null, level = 0, camera = false, 
   const hits = Object.values(taken).reduce((a, b) => a + b, 0);
   const acc = me.thrown > 0 ? me.landed / me.thrown : 0;
   const top = Object.entries(taken).sort((a, b) => b[1] - a[1])[0] || ['', 0];
-  if (won === false && top[0] === 'hook' && top[1] >= 4) return k('Хуки догоняют уклон: от хука ныряй (C) или держи блок (Пробел).', 'Хуки догоняют уклон: от хука присядь (нырок) или держи кулаки у лица.');
-  if (won === false && top[0] === 'upper' && top[1] >= 3) return k('От апперкота спасает уклон (Q / E): сквозь блок проходит половина.', 'От апперкота спасает наклон вбок: сквозь блок проходит половина.');
-  if ((st.counters || 0) >= 3) return 'Тебя ловят встречными: бей сразу после его удара, а не в его замах.';
-  if ((st.whiffs || 0) >= 5) return k('Много ударов не достало: шагни вперёд (W) перед серией.', 'Много ударов не достало: наклонись к экрану, чтобы подойти, и тогда бей.');
-  if ((st.smothered || 0) >= 4) return k('Слишком близко — удары вязнут. Отступи на полшага (S) или бей апперкот (N / M).', 'Слишком близко — удары вязнут. Отклонись назад или бей апперкот снизу.');
-  if ((st.gassed || 0) >= 1) return 'Ты выдыхался: делай паузы между сериями, дыхание восстанавливается, пока не бьёшь.';
-  if (won === false && hits >= 10 && (me.blocksMade || 0) + (me.dodgesMade || 0) < 4) return k('Защищайся: Пробел — блок, Q / E — уклон в миг, когда визор соперника вспыхнул.', 'Защищайся: кулаки к лицу — блок, наклон вбок — уклон, когда визор соперника вспыхнул.');
-  if (me.thrown >= 15 && acc < 0.25) return 'Точность низкая: бей, когда он промахнулся или ударил в блок — в этот миг он открыт.';
-  if (won === true && level < 2) return 'Чисто сработано. Попробуй соперника сильнее.';
-  if (won === true) return 'Победа над сложным ботом. Теперь — рейтинг и онлайн-дуэль.';
-  if ((foe.blocksMade || 0) >= 8) return k('Соперник часто в блоке: апперкот (N / M) проходит сквозь блок наполовину, удар в корпус (Shift) — обходит.', 'Соперник часто в блоке: апперкот снизу проходит сквозь блок наполовину.');
-  return k('Серия джеб-джеб-кросс (J J K) пробивает защиту чаще одиночных ударов.', 'Серия «левой, левой, правой» пробивает защиту чаще одиночных ударов.');
+  if (won === false && top[0] === 'hook' && top[1] >= 4) return k('Hooks follow slips: duck (C) or block (Space) against a hook.', 'Hooks follow slips: duck down or keep your fists by your face.');
+  if (won === false && top[0] === 'upper' && top[1] >= 3) return k('Slip (Q / E) to avoid an uppercut: half its damage gets through your guard.', 'Lean sideways to avoid an uppercut: half its damage gets through your guard.');
+  if ((st.counters || 0) >= 3) return 'You got countered: strike just after the opponent punches, not during their wind-up.';
+  if ((st.whiffs || 0) >= 5) return k('Many punches fell short: step forward (W) before throwing a combo.', 'Many punches fell short: lean toward the screen to move closer before striking.');
+  if ((st.smothered || 0) >= 4) return k('Too close — punches get smothered. Take half a step back (S) or throw an uppercut (N / M).', 'Too close — punches get smothered. Lean back or throw an uppercut.');
+  if ((st.gassed || 0) >= 1) return 'You ran out of stamina: pause between combos. Stamina recovers while you are not punching.';
+  if (won === false && hits >= 10 && (me.blocksMade || 0) + (me.dodgesMade || 0) < 4) return k('Defend: Space to block; Q / E to slip as the opponent\'s visor flashes.', 'Defend: fists to your face to block; lean sideways to slip as the opponent\'s visor flashes.');
+  if (me.thrown >= 15 && acc < 0.25) return 'Low accuracy: strike after the opponent misses or hits your guard — that is when they are open.';
+  if (won === true && level < 2) return 'Clean work. Try a stronger opponent.';
+  if (won === true) return 'You beat the hard bot. Try ranked bouts and online duels next.';
+  if ((foe.blocksMade || 0) >= 8) return k('Your opponent blocks often: an uppercut (N / M) deals half damage through the guard; a body shot (Shift) goes around it.', 'Your opponent blocks often: uppercuts deal half damage through the guard.');
+  return k('A jab-jab-cross combo (J J K) breaks the guard more often than single punches.', 'A left-left-right combo breaks the guard more often than single punches.');
 }

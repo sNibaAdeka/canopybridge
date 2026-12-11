@@ -14,17 +14,17 @@ import { Tutorial, TUTORIAL_KEY, resultTip } from './tutorial.js';
 import { LADDER, LadderProgress } from './ladder.js';
 
 const NAMES = ['FORGE 07', 'EMBER 13'];
-const PHASE_LABEL = { WaitingForPlayer: 'ПРИГОТОВЬСЯ', Paused: 'ПАУЗА' };
+const PHASE_LABEL = { WaitingForPlayer: 'GET READY', Paused: 'PAUSED' };
 const $ = (s) => document.querySelector(s);
 
 const TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-// Easy first: new players lose ~94% on Normal. fsStart: "В РИНГ" also goes full screen (desktop yes, phones no)
+// Easy first: new players lose ~94% on Normal. fsStart: "ENTER THE RING" also goes full screen (desktop yes, phones no)
 const settings = { level: 0, mode: 'bout', quality: 'high', control: 'keys', tracking: 'full', camera2: 'off', shareVideo: true, fsStart: !TOUCH, stance: 'orthodox',
   effects: globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full' };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('ironecho.settings') || '{}'));
 } catch { /* storage unavailable: defaults */ }
-// 1.10: «Соперник» = the ladder (level -1: the next of six opponents) unless the player picks a fixed level; once for everybody
+// 1.10: "Opponent" = the ladder (level -1: the next of six opponents) unless the player picks a fixed level; once for everybody
 if (!settings.ladderDefault) { settings.ladderDefault = 1; settings.level = -1; }
 const PAGE_QUERY = new URLSearchParams(location.search);
 const LAB = PAGE_QUERY.has('lab'); // ?lab=1: the experimental second camera
@@ -78,11 +78,11 @@ function progress(fraction, label) {
   const note = $('#menu-load');
   if (note) {
     note.hidden = fraction >= 1;
-    note.textContent = `Загрузка арены… ${Math.round(fraction * 100)}%`;
+    note.textContent = `Loading arena… ${Math.round(fraction * 100)}%`;
   }
 }
 
-// The arena loads as soon as the page opens, behind the menu; "В ринг" waits for it only if it is not ready yet.
+// The arena loads as soon as the page opens, behind the menu; "Enter the ring" waits for it only if it is not ready yet.
 let worldPromise = null;
 function ensureWorld() {
   if (!worldPromise) {
@@ -94,18 +94,6 @@ function ensureWorld() {
 async function loadAssets() {
   const texLoader = new THREE.TextureLoader();
   const gltfLoader = new GLTFLoader();
-  // Robots come meshopt-compressed (~5x smaller) when this browser runs WebAssembly; otherwise the plain GLBs.
-  let decoder = globalThis.IRONECHO_MESHOPT || null;
-  if (!decoder && app.core.kind === 'WebAssembly') {
-    try {
-      const mod = await import('three/addons/libs/meshopt_decoder.module.js');
-      await mod.MeshoptDecoder.ready;
-      decoder = mod.MeshoptDecoder;
-    } catch (err) {
-      console.warn('[assets] meshopt decoder unavailable, loading uncompressed robots', err);
-    }
-  }
-  if (decoder) gltfLoader.setMeshoptDecoder(decoder);
   // The artifact host serves no .glb: the site ships each GLB base64-wrapped in JSON ({"glb": "..."}).
   const loadGlb = async (name) => {
     if (globalThis.IRONECHO_ASSETS && globalThis.IRONECHO_ASSETS[name]) return gltfLoader.loadAsync(globalThis.IRONECHO_ASSETS[name]);
@@ -118,7 +106,7 @@ async function loadAssets() {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return gltfLoader.parseAsync(bytes.buffer, '');
   };
-  const glbName = (livery) => (decoder ? `IE1_${livery}.mo.glb` : `IE1_${livery}.glb`);
+  const glbName = (fighter) => `IE1_${fighter}.glb`;
   const jobs = [];
   let done = 0;
   const track = (p) => p.then((v) => { done++; progress(done / jobs.length); return v; });
@@ -128,33 +116,24 @@ async function loadAssets() {
     t.anisotropy = 8;
     return t;
   }));
-  const robot = (livery) => ({
-    gltf: track(loadGlb(glbName(livery))),
-    map: tex(`T_IE1_${livery}_BaseColor.jpg`, { flipY: false }),
-    normalMap: tex(`T_IE1_${livery}_Normal.jpg`, { srgb: false, flipY: false }),
-    orm: tex(`T_IE1_${livery}_ORM.jpg`, { srgb: false, flipY: false }),
-    emissiveMap: tex(`T_IE1_${livery}_Emissive.jpg`, { flipY: false }),
-  });
-  const forge = robot('Forge');
-  const ember = robot('Ember');
+  const forge = track(loadGlb(glbName('Forge')));
+  const ember = track(loadGlb(glbName('Ember')));
   const forge2 = track(loadGlb(glbName('Forge'))); // the ladder's opponents on the sparring frame need a skeleton of their own
   const pano = tex('T_Venue_Pano.jpg');
   const canvas = tex('T_Ring_Canvas.jpg');
-  for (const r of [forge, ember]) jobs.push(...Object.values(r));
-  jobs.push(pano, canvas, forge2);
-  const resolve = async (r) => Object.fromEntries(await Promise.all(Object.entries(r).map(async ([k, v]) => [k, await v])));
-  return { forge: await resolve(forge), ember: await resolve(ember), forge2: await forge2, pano: await pano, canvas: await canvas };
+  jobs.push(forge, ember, pano, canvas, forge2);
+  return { forge: await forge, ember: await ember, forge2: await forge2, pano: await pano, canvas: await canvas };
 }
 
 async function buildWorld() {
-  progress(0.02, 'Запуск ядра правил…');
+  progress(0.02, 'Starting game engine…');
   if (!document.createElement('canvas').getContext('webgl2')) {
-    throw new Error('браузер или видеокарта без WebGL 2. Обнови Chrome/Edge и драйвер видеокарты, включи аппаратное ускорение в настройках браузера');
+    throw new Error('your browser or GPU does not support WebGL 2. Update Chrome or Edge and your graphics driver, and enable hardware acceleration in your browser settings');
   }
   app.core = await loadCore();
-  progress(0.05, 'Загрузка роботов и арены…');
+  progress(0.05, 'Loading fighters and arena…');
   const assets = await loadAssets();
-  progress(1, 'Сборка сцены…');
+  progress(1, 'Building scene…');
 
   const canvasEl = $('#view');
   app.renderer = createRenderer(canvasEl, settings.quality);
@@ -166,10 +145,9 @@ async function buildWorld() {
   app.lights = buildLights(app.scene, settings.quality);
   app.builtQuality = settings.quality;
 
-  const mk = (a, name) => new RobotRig(a.gltf, { map: a.map, normalMap: a.normalMap, orm: a.orm, emissiveMap: a.emissiveMap }, { name });
-  const player = mk(assets.forge, 'Forge');
-  const opponent = mk(assets.ember, 'Ember');
-  const opponentForge = mk({ ...assets.forge, gltf: assets.forge2 }, 'Forge-opponent');
+  const player = new RobotRig(assets.forge, { name: 'Forge' });
+  const opponent = new RobotRig(assets.ember, { name: 'Ember' });
+  const opponentForge = new RobotRig(assets.forge2, { name: 'Forge-opponent' });
   opponentForge.root.position.x = 0.24; // as the loop below places the other two (fall pivot behind the heels)
   app.rigs = { player, opponent };
   app.oppRigs = { ember: opponent, forge: opponentForge };
@@ -254,7 +232,7 @@ function lowerGraphicsForCamera(fps) {
   saveSettings();
   for (const b of document.querySelectorAll('[data-group="quality"] button')) b.classList.toggle('sel', b.dataset.value === 'low');
   applyQuality();
-  app.hud.banner('ГРАФИКА: ЛЁГКАЯ', `Камера и игра делят видеокарту (было ${Math.round(fps)} к/с). Вернуть можно в меню.`, 4, 'warn');
+  app.hud.banner('GRAPHICS: LOW', `The camera and game share your GPU (previously ${Math.round(fps)} fps). You can restore this in the menu.`, 4, 'warn');
 }
 
 function resize() {
@@ -311,9 +289,9 @@ function startBout(versus, cfg) {
   track('bout_start', { mode: online ? 'online' : bout.tutorial ? 'tutorial' : bout.mode, level: bout.level, rung: bout.rung, online: !!online,
     control: settings.control === 'camera' || settings.control === 'phone' ? 'camera' : (TOUCH ? 'touch' : 'keys') });
   app.anim.opponent.isBot = !online; // a human opponent winds up like a human
-  app.hud.setNames(online ? (app.viewSlot === 0 ? `${NAMES[0]} · ТЫ` : NAMES[0]) : NAMES[0],
-    online ? (app.viewSlot === 1 ? `${NAMES[1]} · ТЫ` : NAMES[1]) : (app.training ? 'ГРУША' : foe ? `${foe.name} · ${bout.rung + 1}/${LADDER.length}`
-      : `${NAMES[1]} · ${['ЛЁГКИЙ', 'НОРМ', 'СЛОЖНЫЙ'][Math.max(0, bout.level)]}`));
+  app.hud.setNames(online ? (app.viewSlot === 0 ? `${NAMES[0]} · YOU` : NAMES[0]) : NAMES[0],
+    online ? (app.viewSlot === 1 ? `${NAMES[1]} · YOU` : NAMES[1]) : (app.training ? 'PUNCHING BAG' : foe ? `${foe.name} · ${bout.rung + 1}/${LADDER.length}`
+      : `${NAMES[1]} · ${['EASY', 'NORMAL', 'HARD'][Math.max(0, bout.level)]}`));
   showVsCard(foe ? bout.rung : -1);
   app.hud.resetTrail('p');
   app.hud.resetTrail('o');
@@ -361,16 +339,16 @@ function startBout(versus, cfg) {
       app.cameraWanted = false;
       const msg = String(err && err.name ? err.name : err);
       track('camera_fail', { reason: /NotAllowed|Permission/i.test(msg) ? 'denied' : /NotReadable|TrackStart/i.test(msg) ? 'busy' : /NotFound|Overconstrained/i.test(msg) ? 'none' : 'other' });
-      const why = /NotAllowed|Permission/i.test(msg) ? 'Браузер не дал доступ к камере: нажми на значок камеры в адресной строке и выбери «Разрешить»'
-        : /NotFound|Overconstrained/i.test(msg) ? 'Камера не найдена: подключи веб-камеру'
-          : /NotReadable|TrackStart/i.test(msg) ? 'Камера занята другой программой (Zoom, Teams, другая вкладка)'
-            : `Камера не запустилась (${String(err && err.message ? err.message : err).slice(0, 60)})`;
+      const why = /NotAllowed|Permission/i.test(msg) ? 'Your browser blocked camera access: click the camera icon in the address bar and choose “Allow”'
+        : /NotFound|Overconstrained/i.test(msg) ? 'No camera found: connect a webcam'
+          : /NotReadable|TrackStart/i.test(msg) ? 'The camera is in use by another app (Zoom, Teams, another tab)'
+            : `The camera did not start (${String(err && err.message ? err.message : err).slice(0, 60)})`;
       // The player asked for the camera, not for the keyboard: back to the menu with the reason next to the button (1.9.1). The bout
       // used to go on with the keys under a banner that the countdown replaced at once, and on a phone with no controls at all.
       toMenu();
       const note = $('#cam-note');
       note.hidden = false;
-      note.textContent = `${why}. Исправь и нажми «В ринг» ещё раз — или играй без камеры кнопкой ниже.`;
+      note.textContent = `${why}. Fix it and press “Enter the ring” again, or play without a camera using the button below.`;
     });
   }
 }
@@ -443,10 +421,10 @@ function toMenu() {
   syncMenu();
 }
 
-// ---------------------------------------------------------------- tutorial (tutorial.js): first "В РИНГ" of a new player, or the menu link
+// ---------------------------------------------------------------- tutorial (tutorial.js): first "ENTER THE RING" of a new player, or the menu link
 const tutorialSeen = () => !!pageStore.get(TUTORIAL_KEY);
 const controlKind = () => (settings.control === 'camera' || settings.control === 'phone' ? 'camera' : TOUCH ? 'touch' : 'keys');
-// 1.11: «Стойка: левша» — the right hand forward. Only the camera cares (keys and buttons name the strikes, not the hands).
+// 1.11: "Stance: southpaw" — the right hand forward. Only the camera cares (keys and buttons name the strikes, not the hands).
 const southpaw = () => settings.stance === 'southpaw';
 function startTutorial(where) {
   endTutorial();
@@ -457,7 +435,7 @@ function startTutorial(where) {
     onDone: () => {
       pageStore.set(TUTORIAL_KEY, 'done');
       track('tutorial', { result: 'done', seconds: (performance.now() - startedAt) / 1000, where, control: t.control });
-      app.hud.banner('ГОТОВО!', 'теперь — короткий бой', 1.6, 'good');
+      app.hud.banner('READY!', 'next: a short bout', 1.6, 'good');
       app.tutorialNext = 1.8; // seconds of the bag, then the bout
     },
     onSkip: (step) => {
@@ -548,30 +526,30 @@ function onCombat(e, snap) {
     if (power > 1.0 || e.counter) app.punch = Math.max(app.punch || 0, Math.min(1, power - 0.3));
     if (target === me) app.hud.flash('hit');
     if (playerActs) {
-      if (e.tired) app.hud.feed('УСТАЛ — УДАР СЛАБЫЙ. ПЕРЕДОХНИ СЕКУНДУ', 'warn');
-      else if (e.throughGuard) app.hud.feed('АППЕРКОТ СКВОЗЬ БЛОК!', 'good');
-      else if (e.counter && e.kind === 5) app.hud.feed('АППЕРКОТ НАВСТРЕЧУ НЫРКУ!', 'good');
-      else if (e.counter) app.hud.feed('КОНТРУДАР!', 'good');
-      else if (e.glancing) app.hud.feed('ВСКОЛЬЗЬ', '');
-      else if (e.smothered) app.hud.feed('СЛИШКОМ БЛИЗКО — ОТОЙДИ', 'warn');
-      else if (e.kind === 1 && e.zone === 2) app.hud.feed('ПО НОГАМ — ОН ХРОМАЕТ', 'good');
-      else if (e.kind === 1) app.hud.feed('УДАР НОГОЙ!', 'good');
-      else if (e.kind === 2) app.hud.feed('ЛОКТЕМ!', 'good');
-      else if (e.kind === 3) app.hud.feed('КОЛЕНОМ В КОРПУС!', 'good');
-      else if (e.kind === 4 && e.dodge) app.hud.feed('ХУК ДОГНАЛ УКЛОН!', 'good');
-      else if (e.kind === 4) app.hud.feed(e.zone === 1 ? 'ХУК ПО ПЕЧЕНИ!' : 'ХУК!', 'good');
-      else if (e.kind === 5) app.hud.feed('АППЕРКОТ!', 'good');
-      else if (e.zone === 1) app.hud.feed('В КОРПУС!', 'good');
+      if (e.tired) app.hud.feed('TIRED — WEAK PUNCH. TAKE A BREATHER', 'warn');
+      else if (e.throughGuard) app.hud.feed('UPPERCUT THROUGH THE GUARD!', 'good');
+      else if (e.counter && e.kind === 5) app.hud.feed('UPPERCUT COUNTERS THE DUCK!', 'good');
+      else if (e.counter) app.hud.feed('COUNTERPUNCH!', 'good');
+      else if (e.glancing) app.hud.feed('GLANCING HIT', '');
+      else if (e.smothered) app.hud.feed('TOO CLOSE — STEP BACK', 'warn');
+      else if (e.kind === 1 && e.zone === 2) app.hud.feed('LOW KICK — OPPONENT LIMPING', 'good');
+      else if (e.kind === 1) app.hud.feed('KICK!', 'good');
+      else if (e.kind === 2) app.hud.feed('ELBOW STRIKE!', 'good');
+      else if (e.kind === 3) app.hud.feed('KNEE TO THE BODY!', 'good');
+      else if (e.kind === 4 && e.dodge) app.hud.feed('HOOK CAUGHT THE SLIP!', 'good');
+      else if (e.kind === 4) app.hud.feed(e.zone === 1 ? 'LIVER HOOK!' : 'HOOK!', 'good');
+      else if (e.kind === 5) app.hud.feed('UPPERCUT!', 'good');
+      else if (e.zone === 1) app.hud.feed('BODY SHOT!', 'good');
       if (e.combo >= 2) app.hud.combo(e.combo);
-    } else if (e.throughGuard) app.hud.feed('АППЕРКОТ ПРОШЁЛ СКВОЗЬ БЛОК — УКЛОНЯЙСЯ', 'bad');
-    else if (e.counter && e.kind === 5) app.hud.feed('НЫРНУЛ ПОД АППЕРКОТ — ОТ НЕГО УКЛОН', 'bad');
-    else if (e.kind === 4 && e.dodge) app.hud.feed('ХУК ДОГОНЯЕТ УКЛОН — НЫРЯЙ ИЛИ ЗАКРОЙСЯ', 'bad');
-    else if (e.counter) app.hud.feed('ПОЙМАЛ НА ВСТРЕЧНОМ', 'bad');
-    else if (e.kind === 1 && e.zone === 2) app.hud.feed('ПО НОГАМ: ТЫ ЗАМЕДЛЕН', 'bad');
-    else if (e.kind === 1) app.hud.feed('ПРОПУСТИЛ УДАР НОГОЙ', 'bad');
-    else if (e.kind === 2) app.hud.feed('ПРОПУСТИЛ ЛОКОТЬ', 'bad');
-    else if (e.kind === 3) app.hud.feed('ПРОПУСТИЛ КОЛЕНО', 'bad');
-    else if (e.zone === 1 && !e.glancing) app.hud.feed('ПРОПУСТИЛ В КОРПУС', 'bad');
+    } else if (e.throughGuard) app.hud.feed('UPPERCUT THROUGH YOUR GUARD — SLIP IT', 'bad');
+    else if (e.counter && e.kind === 5) app.hud.feed('DUCKED INTO AN UPPERCUT — SLIP IT INSTEAD', 'bad');
+    else if (e.kind === 4 && e.dodge) app.hud.feed('HOOKS FOLLOW SLIPS — DUCK OR BLOCK', 'bad');
+    else if (e.counter) app.hud.feed('CAUGHT BY A COUNTER', 'bad');
+    else if (e.kind === 1 && e.zone === 2) app.hud.feed('LOW KICK: YOU ARE SLOWED', 'bad');
+    else if (e.kind === 1) app.hud.feed('KICK TAKEN', 'bad');
+    else if (e.kind === 2) app.hud.feed('ELBOW TAKEN', 'bad');
+    else if (e.kind === 3) app.hud.feed('KNEE TAKEN', 'bad');
+    else if (e.zone === 1 && !e.glancing) app.hud.feed('BODY SHOT TAKEN', 'bad');
     if (power > 1.1) app.sound.crowdSwell(0.6);
     return;
   }
@@ -583,24 +561,24 @@ function onCombat(e, snap) {
     app.sound.block(0.9, pan);
     if (!(app.training && target === 'opponent')) app.anim[target].takeBlocked(e.damage / 0.15);
     app.shake.add(target === me ? 0.12 : 0.05);
-    if (!playerActs) app.hud.feed('БЛОК', 'good');
+    if (!playerActs) app.hud.feed('BLOCK', 'good');
     return;
   }
   if (type === 'GuardBroken') {
-    app.hud.feed(playerActs ? 'ПРОБИЛ ЗАЩИТУ!' : 'ЗАЩИТА ПРОБИТА', playerActs ? 'good' : 'bad');
+    app.hud.feed(playerActs ? 'GUARD BREAK!' : 'GUARD BROKEN', playerActs ? 'good' : 'bad');
     return;
   }
   if (type === 'Dodged') {
-    if (e.ducked) app.hud.feed(playerActs ? 'СОПЕРНИК НЫРНУЛ — БЕЙ АППЕРКОТ' : 'НЫРОК!', playerActs ? '' : 'good');
-    else app.hud.feed(playerActs ? 'СОПЕРНИК УКЛОНИЛСЯ' : 'УКЛОН!', playerActs ? '' : 'good');
+    if (e.ducked) app.hud.feed(playerActs ? 'OPPONENT DUCKED — THROW AN UPPERCUT' : 'DUCK!', playerActs ? '' : 'good');
+    else app.hud.feed(playerActs ? 'OPPONENT SLIPPED' : 'SLIP!', playerActs ? '' : 'good');
     return;
   }
   if (type === 'Whiffed' && playerActs) {
-    app.hud.feed('НЕ ДОСТАЛ — ШАГНИ ВПЕРЁД', 'warn');
+    app.hud.feed('OUT OF REACH — STEP FORWARD', 'warn');
     return;
   }
   if (type === 'StaminaExhausted' && actor === me) {
-    app.hud.feed('ВЫДОХСЯ — ПЕРЕВЕДИ ДУХ', 'warn');
+    app.hud.feed('EXHAUSTED — CATCH YOUR BREATH', 'warn');
     return;
   }
   if (type === 'KnockedDown') {
@@ -609,33 +587,33 @@ function onCombat(e, snap) {
     app.slowmo = 0.45 * calm();
     app.punch = 1;
     const foeName = app.boutCfg && app.boutCfg.rung >= 0 ? LADDER[app.boutCfg.rung].name : NAMES[1];
-    app.hud.banner('НОКДАУН', actor === me ? '' : (app.versus ? 'СОПЕРНИК' : foeName), 1.6, actor === me ? 'bad high' : 'good high');
+    app.hud.banner('KNOCKDOWN', actor === me ? '' : (app.versus ? 'OPPONENT' : foeName), 1.6, actor === me ? 'bad high' : 'good high');
     return;
   }
   if (type === 'GotUp') {
     app.hud.resetTrail(actor === 'player' ? 'p' : 'o');
-    app.hud.feed(actor === me ? 'ТЫ НА НОГАХ' : 'СОПЕРНИК ВСТАЛ', actor === me ? 'good' : 'warn');
+    app.hud.feed(actor === me ? 'YOU ARE UP' : 'OPPONENT IS UP', actor === me ? 'good' : 'warn');
     return;
   }
   if (type === 'KnockedOut') {
     app.sound.crowdSwell(2);
-    app.hud.banner('НОКАУТ', '', 2.6, actor === me ? 'bad' : 'good');
+    app.hud.banner('KNOCKOUT', '', 2.6, actor === me ? 'bad' : 'good');
   }
 }
 
 function onMatch(e, snap) {
   const type = e.typeName;
   if (type === 'CountdownTick') {
-    app.hud.banner(String(e.countdownSeconds), snap.match.round > 0 ? `РАУНД ${snap.match.round}` : '', 0.9);
+    app.hud.banner(String(e.countdownSeconds), snap.match.round > 0 ? `ROUND ${snap.match.round}` : '', 0.9);
     app.sound.count();
   } else if (type === 'RoundStarted') {
     ratingStarted();
     app.sound.bell(1);
-    app.hud.banner('БОКС!', '', 0.9, 'good');
+    app.hud.banner('FIGHT!', '', 0.9, 'good');
   } else if (type === 'RoundEnded') {
     app.sound.bell(2);
     const m = snap.match;
-    app.hud.banner('КОНЕЦ РАУНДА', `судьи: ${m.judge1Player}–${m.judge1Opponent} · ${m.judge2Player}–${m.judge2Opponent} · ${m.judge3Player}–${m.judge3Opponent}`, 3.0);
+    app.hud.banner('END OF ROUND', `judges: ${m.judge1Player}–${m.judge1Opponent} · ${m.judge2Player}–${m.judge2Opponent} · ${m.judge3Player}–${m.judge3Opponent}`, 3.0);
   } else if (type === 'KnockdownCount') {
     app.sound.count();
   } else if (type === 'MatchEnded') {
@@ -658,7 +636,7 @@ function onMatch(e, snap) {
       knees: me.kneesThrown, ducks: me.ducksMade, blocks: me.blocksMade, dodges: me.dodgesMade } });
     ratingFinish();
   } else if (type === 'Paused' && e.reason === 2) {
-    app.hud.banner('ТРЕКИНГ ПОТЕРЯН', app.versus ? 'один из вас выпал из кадра' : 'встань в кадр', 2.0, 'warn');
+    app.hud.banner('TRACKING LOST', app.versus ? 'one player is out of frame' : 'step into view', 2.0, 'warn');
   } else if (type === 'PhaseChanged' && app.versus && e.phaseName === 'WaitingForPlayer' && app.core.enums.phase[e.previousPhase] !== 'WaitingForPlayer') {
     versusRematchVisuals(); // the lockstep took a rematch on both machines
   }
@@ -680,15 +658,15 @@ function showResults(snap) {
   const cfg = app.boutCfg || { mode: settings.mode, level: settings.level, rung: -1 };
   const rung = app.versus ? -1 : cfg.rung;
   let tip = app.versus ? '' : resultTip(app.boutStats || {}, me, foe, { won, level: rung >= 0 ? LADDER[rung].level : cfg.level, camera: controlKind() === 'camera', southpaw: southpaw() });
-  let again = 'РЕВАНШ';
+  let again = 'REMATCH';
   if (rung >= 0) {
     // the ladder: a win opens the next opponent (named on the button), a loss gets the tip against this one
     const last = rung === LADDER.length - 1;
     if (won === true) {
       const nx = LADDER[career.next];
-      tip = last ? `Ты — чемпион IRON ECHO. Пояс можно защищать: ${LADDER[rung].name} хочет реванша.`
-        : `Следующий — ${nx.name}, ${nx.title}. ${nx.style}`;
-      again = last ? 'ЗАЩИТИТЬ ТИТУЛ' : `ДАЛЬШЕ: ${nx.name}`;
+      tip = last ? `You are the IRON ECHO champion. Now defend the belt: ${LADDER[rung].name} wants a rematch.`
+        : `Next up: ${nx.name}, ${nx.title}. ${nx.style}`;
+      again = last ? 'DEFEND THE TITLE' : `NEXT: ${nx.name}`;
     } else {
       tip = `${LADDER[rung].name}: ${LADDER[rung].tip.charAt(0).toLowerCase()}${LADDER[rung].tip.slice(1)} ${tip}`.trim();
     }
@@ -705,7 +683,7 @@ function showResults(snap) {
 }
 const boutsDone = () => Number(pageStore.get('ironecho.boutsDone') || 0);
 
-// 1.11: «Что мешало?» — the one question on the results screen, answered with a tap (and a line of text if the player wants). It goes
+// 1.11: "What got in your way this bout?" — the one question on the results screen, answered with a tap (and a line of text if the player wants). It goes
 // with the anonymous statistics (so only when they are on), once a visit; the answers are read with Tools/Build/Web/api/events_report.sql.
 function feedbackAsk(ctx) {
   const box = $('#res-fb');
@@ -736,7 +714,7 @@ function wireFeedback() {
     app.feedbackSent = true;
     for (const o of box.querySelectorAll('[data-fb]')) o.disabled = true;
     $('#fb-more').hidden = true;
-    $('#fb-note').textContent = 'Спасибо — прочитаю и поправлю.';
+    $('#fb-note').textContent = 'Thanks — I will read it and fix what I can.';
   });
 }
 
@@ -819,11 +797,11 @@ function syncMenuFoe() {
   if (!el) return;
   const r = menuFoe();
   const f = r >= 0 ? LADDER[r] : null;
-  el.querySelector('.mf-n').textContent = settings.mode === 'training' ? 'ТРЕНИРОВКА' : f
-    ? (r === LADDER.length - 1 ? `БОЙ ЗА ТИТУЛ · ${r + 1} из ${LADDER.length}` : `СЛЕДУЮЩИЙ БОЙ · ${r + 1} из ${LADDER.length}`) : 'СВОБОДНЫЙ БОЙ';
-  el.querySelector('.mf-name').textContent = settings.mode === 'training' ? 'ГРУША' : f ? f.name : NAMES[1];
-  el.querySelector('.mf-title').textContent = settings.mode === 'training' ? 'без таймера' : f ? f.title : `${LEVEL_LABEL[Math.max(0, settings.level)] || ''}`;
-  el.querySelector('.mf-style').textContent = settings.mode === 'training' ? 'Отработай удары и серии: груша не бьёт в ответ.' : f ? f.style : 'Бой вне лестницы: идёт в общий рейтинг, если вписан ник.';
+  el.querySelector('.mf-n').textContent = settings.mode === 'training' ? 'TRAINING' : f
+    ? (r === LADDER.length - 1 ? `TITLE FIGHT · ${r + 1} of ${LADDER.length}` : `NEXT BOUT · ${r + 1} of ${LADDER.length}`) : 'FREE FIGHT';
+  el.querySelector('.mf-name').textContent = settings.mode === 'training' ? 'PUNCHING BAG' : f ? f.name : NAMES[1];
+  el.querySelector('.mf-title').textContent = settings.mode === 'training' ? 'no timer' : f ? f.title : `${LEVEL_LABEL[Math.max(0, settings.level)] || ''}`;
+  el.querySelector('.mf-style').textContent = settings.mode === 'training' ? 'Drill your punches and combos: the bag never hits back.' : f ? f.style : 'Off-ladder bout: counts toward the leaderboard if you have a nickname.';
   const pips = el.querySelector('.mf-pips');
   pips.textContent = '';
   if (f) LADDER.forEach((_, i) => { const p = document.createElement('i'); p.className = career.beaten.includes(i) ? 'done' : i === r ? 'now' : ''; pips.append(p); });
@@ -834,7 +812,7 @@ function showVsCard(rung) {
   const el = $('#vs-card');
   if (rung < 0) { el.hidden = true; return; }
   const f = LADDER[rung];
-  el.querySelector('.vs-n').textContent = rung === LADDER.length - 1 ? `БОЙ ЗА ТИТУЛ · ${rung + 1} из ${LADDER.length}` : `БОЙ ${rung + 1} из ${LADDER.length}`;
+  el.querySelector('.vs-n').textContent = rung === LADDER.length - 1 ? `TITLE FIGHT · ${rung + 1} of ${LADDER.length}` : `BOUT ${rung + 1} of ${LADDER.length}`;
   el.querySelector('.vs-name').textContent = f.name;
   el.querySelector('.vs-title').textContent = f.title;
   el.querySelector('.vs-style').textContent = f.style;
@@ -860,12 +838,12 @@ function renderLadder() {
     const open = career.isOpen(r);
     b.className = `rung${done ? ' done' : ''}${r === cur ? ' now' : ''}${open ? '' : ' locked'}`;
     b.disabled = !open;
-    b.title = open ? `${f.name}, ${f.title}: ${f.style}` : 'Откроется, когда победишь предыдущего';
+    b.title = open ? `${f.name}, ${f.title}: ${f.style}` : 'Unlocks when you beat the previous opponent';
     b.innerHTML = `<span class="pic"><img alt=""><i>${r + 1}</i></span><b></b><small></small>`;
     const img = b.querySelector('img');
     if (portraitOf(r)) img.src = portraitOf(r); else img.hidden = true;
     b.querySelector('b').textContent = open ? f.name : '???';
-    b.querySelector('small').textContent = done ? 'побеждён' : r === cur ? 'следующий' : open ? f.title : 'закрыт';
+    b.querySelector('small').textContent = done ? 'beaten' : r === cur ? 'next' : open ? f.title : 'locked';
     b.addEventListener('click', () => { career.pick = r === career.next ? null : r; syncMenu(); });
     box.append(b);
   });
@@ -882,7 +860,7 @@ const ratingStorage = (() => {
 const rating = new RatingClient({ api: (globalThis.IRONECHO_DEPS && globalThis.IRONECHO_DEPS.ratingApi) || '', storage: ratingStorage,
   coreId: ratingCoreId(globalThis.IRONECHO_CORE_WASM_B64) });
 app.rating = rating;
-const LEVEL_NAME = ['лёгкого', 'нормального', 'сложного'];
+const LEVEL_NAME = ['easy', 'normal', 'hard'];
 const ratingLadder = () => (app.cameraInput && app.cameraInput.active ? 'camera' : 'keys');
 
 function ratingNote(text, cls = '') {
@@ -915,32 +893,32 @@ function ratingAbandon() {
   if (!r || !r.begun || r.sent) return;
   r.sent = true;
   rating.forfeit(r.level, ratingLadder()).then((a) => {
-    if (a && a.ok) ratingNote(`Бой оставлен — поражение: рейтинг ${a.rating} (${a.delta >= 0 ? '+' : ''}${a.delta}).`, 'bad');
+    if (a && a.ok) ratingNote(`Bout abandoned — loss: rating ${a.rating} (${a.delta >= 0 ? '+' : ''}${a.delta}).`, 'bad');
   });
 }
 
 function ratingMessage(a) {
   if (a.ok) {
     const sign = a.delta > 0 ? 'up' : a.delta < 0 ? 'down' : '';
-    const word = { win: 'ПОБЕДА', loss: 'ПОРАЖЕНИЕ', draw: 'НИЧЬЯ' }[a.result] || '';
+    const word = { win: 'VICTORY', loss: 'DEFEAT', draw: 'DRAW' }[a.result] || '';
     const el = document.createDocumentFragment();
     const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.append(e); el.append(' '); };
-    add('span', 'Рейтинг');
+    add('span', 'Rating');
     add('b', `${a.rating}${a.provisional ? '?' : ''}`);
     add('span', `${a.delta > 0 ? '+' : ''}${a.delta}`, sign);
-    if (a.rank) add('span', `· место ${a.rank} из ${a.total}`);
-    if (a.provisional) add('span', '· предварительный: нужно 10 боёв');
+    if (a.rank) add('span', `· rank ${a.rank} of ${a.total}`);
+    if (a.provisional) add('span', '· provisional: 10 bouts required');
     return { node: el, word };
   }
   const text = {
-    network: a.queued ? 'Нет связи: бой отправится при следующем запуске.' : 'Нет связи с сервером рейтинга.',
-    old_version: 'Рейтинг не засчитан: версия игры устарела — обнови страницу (Ctrl+F5) или скачай новую.',
-    too_fast: 'Рейтинг не засчитан: бои чаще раза в 15 секунд не считаются.',
-    duplicate: 'Этот бой уже засчитан.',
-    not_configured: 'Рейтинг сейчас недоступен (сервер не настроен).',
-    unknown_player: 'Профиль не узнан сервером: введи ник заново.',
-    too_short: 'Рейтинг не засчитан: бой слишком короткий.',
-  }[a.error] || `Рейтинг не засчитан (${a.error || 'ошибка'}).`;
+    network: a.queued ? 'Offline: the bout will be submitted next time you launch the game.' : 'Cannot reach the rating server.',
+    old_version: 'Rating not counted: this version is outdated. Refresh the page (Ctrl+F5) or download the latest version.',
+    too_fast: 'Rating not counted: bouts less than 15 seconds apart do not count.',
+    duplicate: 'This bout has already been counted.',
+    not_configured: 'Ratings are currently unavailable (server not configured).',
+    unknown_player: 'Profile not recognized: enter your nickname again.',
+    too_short: 'Rating not counted: the bout was too short.',
+  }[a.error] || `Rating not counted (${a.error || 'error'}).`;
   return { node: document.createTextNode(text), word: '' };
 }
 
@@ -949,7 +927,7 @@ function ratingFinish() {
   if (!r || r.sent || !app.core.recorder) return;
   r.sent = true;
   const box = $('#res-rating');
-  box.textContent = 'Рейтинг: сервер проверяет бой…';
+  box.textContent = 'Rating: server verifying bout…';
   rating.submitBout(app.core.recorder, ratingLadder()).then((a) => {
     app.lastRating = a;
     const m = ratingMessage(a);
@@ -968,17 +946,17 @@ function wireRating() {
   // the menu's field and the card on the results screen
   const claimFrom = (input, note) => async () => {
     const wanted = input.value;
-    if (!cleanNick(wanted)) { note('Ник: 3–16 символов — буквы, цифры, пробел, _ . -', 'bad'); return; }
-    note('Проверяю ник…');
+    if (!cleanNick(wanted)) { note('Nickname: 3–16 characters — letters, numbers, spaces, _ . -', 'bad'); return; }
+    note('Checking nickname…');
     const r = await rating.claim(wanted);
     if (r.ok) {
-      note(r.created ? 'Ник твой. Бои с ботом идут в рейтинг.' : 'Ник сохранён.', 'good');
+      note(r.created ? 'Nickname claimed. Your bot bouts now count toward your rating.' : 'Nickname saved.', 'good');
       input.value = r.nick;
       $('#nick').value = r.nick;
       refreshProfile();
       syncMenu();
-    } else note({ taken: 'Этот ник уже занят другим игроком.', invalid_nick: 'Ник: 3–16 символов — буквы, цифры, пробел, _ . -',
-      network: 'Нет связи с сервером рейтинга.', not_configured: 'Рейтинг сейчас недоступен.', bad_secret: 'Профиль не совпал с сервером: введи код профиля заново.' }[r.error] || `Не получилось (${r.error}).`, 'bad');
+    } else note({ taken: 'That nickname is already taken.', invalid_nick: 'Nickname: 3–16 characters — letters, numbers, spaces, _ . -',
+      network: 'Cannot reach the rating server.', not_configured: 'Ratings are currently unavailable.', bad_secret: 'Profile mismatch: enter your profile code again.' }[r.error] || `Failed (${r.error}).`, 'bad');
   };
   const resNote = (text, cls = '') => { const el = $('#res-nick-note'); el.textContent = text; el.className = `note ${cls}`; };
   for (const [input, ok, note] of [[$('#nick'), $('#nick-ok'), ratingNote], [$('#res-nick-in'), $('#res-nick-ok'), resNote]]) {
@@ -993,32 +971,32 @@ function wireRating() {
   }
   $('#rt-copy').addEventListener('click', async () => {
     const code = rating.exportCode();
-    if (!code) { $('#rt-note').textContent = 'Сначала введи ник.'; return; }
-    try { await navigator.clipboard.writeText(code); $('#rt-note').textContent = 'Код скопирован: храни его, как пароль.'; } catch { $('#rt-note').textContent = code; }
+    if (!code) { $('#rt-note').textContent = 'Enter a nickname first.'; return; }
+    try { await navigator.clipboard.writeText(code); $('#rt-note').textContent = 'Code copied: keep it safe like a password.'; } catch { $('#rt-note').textContent = code; }
   });
   $('#rt-import').addEventListener('click', () => {
-    const code = window.prompt('Вставь код профиля (с другого устройства или из прошлой установки):');
+    const code = window.prompt('Paste your profile code (from another device or a previous installation):');
     if (code === null) return;
-    if (rating.importCode(code)) { $('#nick').value = rating.nick; $('#rt-note').textContent = `Профиль «${rating.nick}» восстановлен.`; refreshProfile(); renderRating(); }
-    else $('#rt-note').textContent = 'Код не подошёл.';
+    if (rating.importCode(code)) { $('#nick').value = rating.nick; $('#rt-note').textContent = `Profile “${rating.nick}” restored.`; refreshProfile(); renderRating(); }
+    else $('#rt-note').textContent = 'Invalid code.';
   });
   rating.flush().then(async (answers) => {
     await refreshProfile();
     const a = answers.find((x) => x && x.ok);
-    if (a) ratingNote(a.method === 'forfeit' ? `Прошлый бой был оставлен — поражение: рейтинг ${a.rating} (${a.delta}).` : `Отправлен прошлый бой: рейтинг ${a.rating} (${a.delta >= 0 ? '+' : ''}${a.delta}).`, a.delta < 0 ? 'bad' : 'good');
+    if (a) ratingNote(a.method === 'forfeit' ? `Previous bout abandoned — loss: rating ${a.rating} (${a.delta}).` : `Previous bout submitted: rating ${a.rating} (${a.delta >= 0 ? '+' : ''}${a.delta}).`, a.delta < 0 ? 'bad' : 'good');
   });
   refreshProfile();
 }
 
-// "Рейтинг 1042 · место 17 из 230" under the nickname field.
+// "Rating 1042 · rank 17 of 230" under the nickname field.
 async function refreshProfile() {
   if (!rating.enabled) return;
-  if (!rating.nick) { if (!$('#nick-note').textContent) ratingNote('Без ника бои не попадают в рейтинг.'); return; }
+  if (!rating.nick) { if (!$('#nick-note').textContent) ratingNote('Choose a nickname to enter ranked bouts.'); return; }
   const ladder = settings.control === 'camera' || settings.control === 'phone' ? 'camera' : 'keys';
   try {
     const b = await rating.board(ladder, 1);
-    if (b.ok && b.me && b.me.games) ratingNote(`${rating.nick} · рейтинг ${b.me.rating}${b.me.provisional ? '?' : ''} · место ${b.me.rank} из ${b.total} (${ladder === 'camera' ? 'камера' : 'клавиатура'})`, 'good');
-    else if (b.ok && (!$('#nick-note').textContent || $('#nick-note').classList.contains('bad'))) ratingNote(`${rating.nick} · ещё нет рейтинговых боёв`, ''); // keeps "Ник твой" on screen
+    if (b.ok && b.me && b.me.games) ratingNote(`${rating.nick} · rating ${b.me.rating}${b.me.provisional ? '?' : ''} · rank ${b.me.rank} of ${b.total} (${ladder === 'camera' ? 'camera' : 'keyboard'})`, 'good');
+    else if (b.ok && (!$('#nick-note').textContent || $('#nick-note').classList.contains('bad'))) ratingNote(`${rating.nick} · no ranked bouts yet`, ''); // keeps "Nickname claimed" on screen
   } catch { /* offline: the note stays */ }
 }
 
@@ -1035,16 +1013,16 @@ async function renderRating() {
   const box = $('#rt-table');
   box.textContent = '';
   const msg = (t) => { const d = document.createElement('div'); d.className = 'empty'; d.textContent = t; box.append(d); };
-  msg('Загружаю таблицу…');
+  msg('Loading leaderboard…');
   let b;
-  try { b = await rating.board(ladder, 50); } catch { box.textContent = ''; msg('Нет связи с сервером рейтинга.'); return; }
+  try { b = await rating.board(ladder, 50); } catch { box.textContent = ''; msg('Cannot reach the rating server.'); return; }
   box.textContent = '';
-  if (!b.ok) { msg(b.error === 'not_configured' ? 'Рейтинг сейчас недоступен.' : 'Таблица не загрузилась.'); return; }
-  if (!b.rows.length) msg('Пока никого. Проведи первый бой — и ты на первом месте.');
+  if (!b.ok) { msg(b.error === 'not_configured' ? 'Ratings are currently unavailable.' : 'Could not load the leaderboard.'); return; }
+  if (!b.rows.length) msg('No entries yet. Complete a bout to take first place.');
   else {
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
-    for (const h of ['#', 'Ник', 'Рейтинг', 'Бои', 'В–П–Н']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+    for (const h of ['#', 'Nickname', 'Rating', 'Bouts', 'W–L–D']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
     const body = table.createTBody();
     for (const r of b.rows) {
       const tr = body.insertRow();
@@ -1054,9 +1032,9 @@ async function renderRating() {
     box.append(table);
   }
   const me = $('#rt-me');
-  if (b.me && b.me.games) me.textContent = `Ты: ${b.me.nick} · рейтинг ${b.me.rating}${b.me.provisional ? '? (предварительный)' : ''} · место ${b.me.rank} из ${b.total} · ${b.me.games} боёв (${b.me.wins}–${b.me.losses}–${b.me.draws}), нокаутов ${b.me.kos}`;
-  else if (rating.nick) me.textContent = `Ты: ${rating.nick} · в этой таблице ещё нет боёв.`;
-  else me.textContent = 'Введи ник в меню — и твои бои попадут в таблицу.';
+  if (b.me && b.me.games) me.textContent = `You: ${b.me.nick} · rating ${b.me.rating}${b.me.provisional ? '? (provisional)' : ''} · rank ${b.me.rank} of ${b.total} · ${b.me.games} bouts (${b.me.wins}–${b.me.losses}–${b.me.draws}), knockouts: ${b.me.kos}`;
+  else if (rating.nick) me.textContent = `You: ${rating.nick} · no bouts on this leaderboard yet.`;
+  else me.textContent = 'Choose a nickname in the menu to appear on the leaderboard.';
 }
 
 // ---------------------------------------------------------------- online duel
@@ -1071,7 +1049,7 @@ function openLobby() {
   $('#menu').hidden = true;
   $('#online').hidden = false;
   $('#on-code').hidden = true;
-  lobbyStatus('Один создаёт комнату и присылает ссылку или код, второй открывает ссылку или вводит код.');
+  lobbyStatus('One player creates a room and shares the link or code. The other opens the link or enters the code.');
   $('#on-create').disabled = false;
   $('#on-join').disabled = false;
 }
@@ -1095,7 +1073,7 @@ function oppVideoBox() {
   box = document.createElement('div');
   box.id = 'opp-cam';
   box.hidden = true;
-  box.innerHTML = '<video playsinline autoplay muted></video><span>СОПЕРНИК</span>';
+  box.innerHTML = '<video playsinline autoplay muted></video><span>OPPONENT</span>';
   box.addEventListener('click', () => { box.querySelector('video').hidden = !box.querySelector('video').hidden; });
   document.querySelector('#stage').appendChild(box);
   return box;
@@ -1151,10 +1129,10 @@ function leaveOnline() {
 }
 
 function onPeerLeft() {
-  if (!app.versus) { lobbyStatus('Соперник отключился.', true); return; }
+  if (!app.versus) { lobbyStatus('Opponent disconnected.', true); return; }
   const over = app.core.snapshot().match.phaseName === 'MatchOver';
-  app.hud.banner(over ? 'СОПЕРНИК УШЁЛ' : 'СОПЕРНИК ОТКЛЮЧИЛСЯ', 'возвращаю в меню', 3, 'warn');
-  setTimeout(() => { if (app.versus || netUi.room) { leaveOnline(); toMenu(); $('#menu-load').hidden = false; $('#menu-load').textContent = 'Соперник отключился.'; } }, 3000);
+  app.hud.banner(over ? 'OPPONENT LEFT' : 'OPPONENT DISCONNECTED', 'returning to menu', 3, 'warn');
+  setTimeout(() => { if (app.versus || netUi.room) { leaveOnline(); toMenu(); $('#menu-load').hidden = false; $('#menu-load').textContent = 'Opponent disconnected.'; } }, 3000);
 }
 
 async function createRoom() {
@@ -1165,14 +1143,14 @@ async function createRoom() {
   room.on('error', (msg) => lobbyStatus(msg, true)).on('close', onPeerLeft);
   room.on('video', showOpponentVideo).on('videoEnd', hideOpponentVideo);
   room.on('open', async () => {
-    lobbyStatus('Соперник подключился. Проверяю связь…');
+    lobbyStatus('Opponent connected. Checking connection…');
     const rtt = await room.measure();
     const start = { t: 'start', seed: (Date.now() % 100000) + 1, delay: netChooseRollbackDelay(rtt), rb: 1, roundSeconds: settings.mode === 'short' ? 45 : 0 };
     room.send(start);
-    lobbyStatus(`Связь: ${Math.round(rtt)} мс. Начинаем!`);
+    lobbyStatus(`Connection: ${Math.round(rtt)} ms. Starting!`);
     beginVersus(room, 0, start);
   });
-  lobbyStatus('Создаю комнату…');
+  lobbyStatus('Creating room…');
   try {
     const code = await room.host();
     $('#on-code').hidden = false;
@@ -1180,9 +1158,9 @@ async function createRoom() {
     const link = `${location.origin}${location.pathname}?room=${code}`;
     $('#on-link').textContent = link;
     $('#on-copy').onclick = async () => {
-      try { await navigator.clipboard.writeText(link); $('#on-copy').textContent = 'ССЫЛКА СКОПИРОВАНА'; } catch { $('#on-copy').textContent = 'ВЫДЕЛИ И СКОПИРУЙ ССЫЛКУ ВЫШЕ'; }
+      try { await navigator.clipboard.writeText(link); $('#on-copy').textContent = 'LINK COPIED'; } catch { $('#on-copy').textContent = 'SELECT AND COPY THE LINK ABOVE'; }
     };
-    lobbyStatus('Жду соперника. Отправь ему ссылку или код.');
+    lobbyStatus('Waiting for an opponent. Send them the link or room code.');
   } catch (err) {
     lobbyStatus(err.message || String(err), true);
     $('#on-create').disabled = false;
@@ -1195,15 +1173,15 @@ async function joinRoom(rawCode) {
   leaveOnline();
   const code = NET_NORMALIZE_CODE(rawCode);
   $('#on-input').value = code;
-  if (code.length !== 6) { lobbyStatus('Код комнаты — 6 символов.', true); return; }
+  if (code.length !== 6) { lobbyStatus('Room codes have 6 characters.', true); return; }
   $('#on-join').disabled = true;
   const room = new NetRoom();
   netUi.room = room;
   room.on('error', (msg) => { lobbyStatus(msg, true); $('#on-join').disabled = false; }).on('close', onPeerLeft);
   room.on('video', showOpponentVideo).on('videoEnd', hideOpponentVideo);
-  room.on('open', () => lobbyStatus('Соединился. Жду старта от хозяина комнаты…'));
+  room.on('open', () => lobbyStatus('Connected. Waiting for the host to start…'));
   room.on('message', (msg) => { if (msg.t === 'start') beginVersus(room, 1, msg); });
-  lobbyStatus('Ищу комнату…');
+  lobbyStatus('Looking for room…');
   try {
     await room.join(code);
   } catch (err) {
@@ -1235,7 +1213,7 @@ async function beginVersus(room, slot, start) {
   const Engine = start.rb ? NetRollback : NetLockstep; // rb: input delay of 2-4 frames + rollback (see net.js); otherwise the fixed-delay lockstep
   const lock = new Engine({ core: null, room, slot, delay: start.delay, sample: versusSample,
     onDesync: (f) => {
-      app.hud.banner('СБОЙ СЕТИ', 'бой разошёлся у вас двоих — вернись в меню и начни заново', 8, 'bad');
+      app.hud.banner('NETWORK ERROR', 'bout desynced — return to the menu and start again', 8, 'bad');
       if (app.versus) app.versus.broken = true;
       console.error('desync at frame', f);
     } });
@@ -1282,11 +1260,11 @@ function versusUi(snap) {
   badge.hidden = false;
   const stalled = v.lock.stalled;
   if (stalled > 600 && !v.gaveUp) { v.gaveUp = true; onPeerLeft(); } // ten seconds without the other side's frames: gone
-  badge.textContent = stalled > 20 ? 'ЖДЁМ СОПЕРНИКА…' : `ОНЛАЙН · ${Math.round(v.room.rtt)} мс · отклик ${Math.round((v.lock.delay / 60) * 1000)} мс${v.sendingVideo ? ' · соперник видит твою камеру' : ''}`;
+  badge.textContent = stalled > 20 ? 'WAITING FOR OPPONENT…' : `ONLINE · ${Math.round(v.room.rtt)} ms · response ${Math.round((v.lock.delay / 60) * 1000)} ms${v.sendingVideo ? ' · your opponent can see your camera' : ''}`;
   badge.style.color = stalled > 20 ? '#ff7a6b' : '#9aa3ae';
   $('#pause').hidden = snap.match.phaseName !== 'Paused';
   if (!$('#pause').hidden) {
-    $('#resume').textContent = 'ПРОДОЛЖИТЬ (нужны оба)';
+    $('#resume').textContent = 'RESUME (both players required)';
   }
 }
 
@@ -1443,7 +1421,7 @@ const CAMERA_PENDING = { status: 6, lean: 0, leanForward: 0, block: 0, punchMask
 const cameraPending = () => !!app.cameraWanted && !(app.cameraInput && app.cameraInput.active);
 // 1.8: the browser game is boxing with the hands. Elbows (punch bits 16, 32), kicks and knees (the kick mask) are dropped here, whatever
 // produced them (the camera's leg detectors still run for the recordings); the bot throws none either (ApplyArcadeProfile in the core).
-// «Эффекты: спокойные» (and the system's reduced-motion wish by default): 0 = no punch-in, no slow motion, a third of the shake
+// "Effects: calm" (and the system's reduced-motion wish by default): 0 = no punch-in, no slow motion, a third of the shake
 const calm = () => (settings.effects === 'calm' ? 0 : 1);
 function handsOnly(f) {
   if (f.kickMask) f.kickMask = 0;
@@ -1476,7 +1454,7 @@ function latencyFlash() {
 }
 if (LATENCY_TEST) {
   const warn = document.createElement('div');
-  warn.textContent = 'Режим замера задержки: при каждом принятом ударе левый верхний угол вспыхивает белым. Если вспышки неприятны — закрой эту страницу.';
+  warn.textContent = 'Latency measurement mode: the top-left corner flashes white for every accepted strike. Close this page if the flashes cause discomfort.';
   warn.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;max-width:92vw;padding:8px 14px;border-radius:6px;background:rgba(10,11,14,.9);color:#ffb020;font:600 13px Inter,system-ui,sans-serif;pointer-events:none';
   document.body.appendChild(warn);
 }
@@ -1501,7 +1479,7 @@ function step(dt, input, now) {
       if (app.helpTime > 15) $('#help').classList.add('dim'); // the keys stay readable but leave the ring alone
     }
     if (phase !== app.lastPhase) {
-      if (PHASE_LABEL[phase] && phase !== 'Paused') app.hud.banner(PHASE_LABEL[phase], app.training ? 'тренировка' : '', 1.2);
+      if (PHASE_LABEL[phase] && phase !== 'Paused') app.hud.banner(PHASE_LABEL[phase], app.training ? 'training' : '', 1.2);
       app.lastPhase = phase;
     }
     if (app.resultTimer > 0) {
@@ -1599,15 +1577,15 @@ function perfOverlay(now, raw) {
     pv.el.style.cssText = 'position:absolute;left:8px;bottom:8px;margin:0;padding:6px 9px;border-radius:5px;background:rgba(0,0,0,.72);color:#9ef0b0;font:600 11px/1.35 ui-monospace,Consolas,monospace;z-index:20;pointer-events:none;white-space:pre';
     document.querySelector('#stage').appendChild(pv.el);
   }
-  const lines = [`игра: ${pv.fps.toFixed(0)} к/с, худший кадр ${worst.toFixed(0)} мс, масштаб ${Math.round(resScale * 100)}%`];
+  const lines = [`game: ${pv.fps.toFixed(0)} fps, slowest frame ${worst.toFixed(0)} ms, scale ${Math.round(resScale * 100)}%`];
   const c = app.cameraInput;
   if (c && c.stats) {
     const st = c.stats();
-    lines.push(`камера 1: ${st.fps.toFixed(0)} к/с, распознавание ${st.inferMs.toFixed(0)} мс, ${st.mode}, модель ${st.model}`);
-    for (const [k, t] of Object.entries(st.taps)) lines.push(`телефон ${k}: ${t.fps.toFixed(0)} к/с, ${t.inferMs.toFixed(0)} мс, ${t.mode}`);
-    if (st.fusion) lines.push(`слияние: ${st.fusion.mode}, доля 2-й камеры ${Math.round((st.fusion.blend || 0) * 100)}%, ${st.second}${st.secondReason ? ` (${st.secondReason})` : ''}, сдвиг ${st.fusion.offsetMs.toFixed(0)} мс, расхождение ${st.fusion.rmsCm === null ? '-' : st.fusion.rmsCm.toFixed(1) + ' см'}${st.hold ? ', БОЙ ЖДЁТ ПЕРВЫЙ ТЕЛЕФОН' : ''}`);
-    if (st.light !== null && st.light !== undefined) lines.push(`яркость кадра в центре: ${st.light} %`);
-    lines.push('F4 — сохранить последние 25 с камеры для разбора');
+    lines.push(`camera 1: ${st.fps.toFixed(0)} fps, tracking ${st.inferMs.toFixed(0)} ms, ${st.mode}, model ${st.model}`);
+    for (const [k, t] of Object.entries(st.taps)) lines.push(`phone ${k}: ${t.fps.toFixed(0)} fps, ${t.inferMs.toFixed(0)} ms, ${t.mode}`);
+    if (st.fusion) lines.push(`fusion: ${st.fusion.mode}, second camera contribution ${Math.round((st.fusion.blend || 0) * 100)}%, ${st.second}${st.secondReason ? ` (${st.secondReason})` : ''}, offset ${st.fusion.offsetMs.toFixed(0)} ms, difference ${st.fusion.rmsCm === null ? '-' : st.fusion.rmsCm.toFixed(1) + ' cm'}${st.hold ? ', WAITING FOR THE FIRST PHONE' : ''}`);
+    if (st.light !== null && st.light !== undefined) lines.push(`frame center brightness: ${st.light} %`);
+    lines.push('F4 — save the last 25 s of skeleton tracking for analysis');
   }
   pv.el.textContent = lines.join('\n');
 }
@@ -1650,8 +1628,8 @@ const IDLE = { kind: 0, legSlow: 0, stateName: 'Guard', stageName: 'None', block
 
 // ---------------------------------------------------------------- menu wiring
 // The first screen is one button. What it will start is one line under it (a click opens the settings).
-const LEVEL_LABEL = ['Лёгкий соперник', 'Нормальный соперник', 'Сложный соперник'];
-const MODE_LABEL = { bout: 'бой 3 × 90 с', short: 'бой 3 × 45 с', training: 'груша без таймера' };
+const LEVEL_LABEL = ['Easy opponent', 'Normal opponent', 'Hard opponent'];
+const MODE_LABEL = { bout: 'bout 3 × 90 s', short: 'bout 3 × 45 s', training: 'punching bag, no timer' };
 function syncMenu() {
   for (const g of document.querySelectorAll('[data-group]')) {
     const key = g.dataset.group;
@@ -1659,9 +1637,9 @@ function syncMenu() {
     for (const b of g.querySelectorAll('button')) b.classList.toggle('sel', String(settings[key]) === b.dataset.value);
   }
   // (how to play is not a setting to read here any more: the two buttons above this line say it, camera first)
-  const ctl = CAMERA_READY ? '' : ` · ${TOUCH ? 'сенсор' : 'клавиатура'}`;
+  const ctl = CAMERA_READY ? '' : ` · ${TOUCH ? 'touch' : 'keyboard'}`;
   const r = career.current();
-  const who = settings.level < 0 ? `Бой ${r + 1} из ${LADDER.length}: ${LADDER[r].name}, ${LADDER[r].title}` : LEVEL_LABEL[settings.level] || '';
+  const who = settings.level < 0 ? `Bout ${r + 1} of ${LADDER.length}: ${LADDER[r].name}, ${LADDER[r].title}` : LEVEL_LABEL[settings.level] || '';
   $('#menu-now').textContent = `${settings.mode === 'training' ? '' : `${who} · `}${MODE_LABEL[settings.mode] || ''}${ctl}`;
   renderLadder();
   syncMenuFoe();
@@ -1680,7 +1658,7 @@ function pickControl(camera) {
   syncMenu();
 }
 
-// "В РИНГ" and the menu links. The click also takes the screen (setting; not in automated browsers) and, for a new player, the tutorial.
+// "ENTER THE RING" and the menu links. The click also takes the screen (setting; not in automated browsers) and, for a new player, the tutorial.
 async function goRing(where, opts = {}) {
   track('cta_click', { where, mode: settings.mode, control: settings.control });
   if ($('#start').disabled) return;
@@ -1702,7 +1680,7 @@ async function goRing(where, opts = {}) {
       $('#menu').hidden = false;
       const note = $('#menu-load');
       note.hidden = false;
-      note.textContent = `Не удалось запустить: ${err.message}`;
+      note.textContent = `Could not start: ${err.message}`;
       return;
     }
     $('#start').disabled = false; $('#start-cam').disabled = false;
@@ -1749,12 +1727,12 @@ function wireMenu() {
   for (const b of document.querySelectorAll('[data-group="control"] button')) b.addEventListener('click', syncCam2);
   syncCam2();
   // Camera first (1.9.1): the big button is the fight with the body in front of the webcam, the small one under it is the way in
-  // without a camera. Each does what it says whatever was played last; the «Управление» setting only picks webcam or phone.
+  // without a camera. Each does what it says whatever was played last; the "Controls" setting only picks webcam or phone.
   $('#start-cam').hidden = !CAMERA_READY;
   $('#start').classList.toggle('go-big', !CAMERA_READY);
   $('#start').classList.toggle('go-alt', CAMERA_READY);
-  if (CAMERA_READY) $('#start').textContent = TOUCH ? 'БЕЗ КАМЕРЫ — КНОПКИ НА ЭКРАНЕ' : 'БЕЗ КАМЕРЫ — КЛАВИАТУРА';
-  if (TOUCH) $('#start-cam small').textContent = 'с камерой телефона: поставь его в 2 м и бей руками';
+  if (CAMERA_READY) $('#start').textContent = TOUCH ? 'NO CAMERA — ON-SCREEN BUTTONS' : 'NO CAMERA — KEYBOARD';
+  if (TOUCH) $('#start-cam small').textContent = 'with your phone camera: place it 2 m away and punch with your hands';
   $('#how-fold').hidden = !CAMERA_READY; // a build without the camera shows the keys
   $('#keys-fold').open = !CAMERA_READY;
   $('#start-cam').addEventListener('click', () => { pickControl(true); goRing('camera-main'); });
@@ -1797,11 +1775,11 @@ function wireMenu() {
   $('#res-menu').addEventListener('click', toMenu);
   $('#sound').addEventListener('click', () => {
     app.sound.setEnabled(!app.sound.enabled);
-    $('#sound').textContent = app.sound.enabled ? 'Звук: вкл' : 'Звук: выкл';
+    $('#sound').textContent = app.sound.enabled ? 'Sound: on' : 'Sound: off';
   });
   const teleBtn = $('#tele');
   if (teleBtn) {
-    const syncTele = () => { teleBtn.hidden = !tele || !tele.endpoint; teleBtn.textContent = tele && tele.enabled ? 'Статистика: вкл' : 'Статистика: выкл'; };
+    const syncTele = () => { teleBtn.hidden = !tele || !tele.endpoint; teleBtn.textContent = tele && tele.enabled ? 'Analytics: on' : 'Analytics: off'; };
     teleBtn.addEventListener('click', () => { if (tele) tele.setEnabled(!tele.enabled); syncTele(); });
     syncTele();
   }
@@ -1846,12 +1824,12 @@ async function offerCameraDownload() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       await downloads.save({ filename: 'IronEcho-Camera.html', data: blob });
-      note.textContent = 'Сохранено. Открой файл двойным щелчком (Chrome/Edge), разреши камеру, встань в 2–3 м от экрана.';
+      note.textContent = 'Saved. Double-click the file to open it in Chrome or Edge, allow camera access, and stand 2–3 m from the screen.';
     } catch (err) {
       const code = err && err.code;
-      note.textContent = code === 'declined' ? 'Скачивание отменено.'
-        : code === 'extension_not_enabled' || code === 'rejected_extension' ? 'Здесь нельзя сохранить HTML-файл.'
-          : `Не получилось: ${(err && err.message) || err}`;
+      note.textContent = code === 'declined' ? 'Download canceled.'
+        : code === 'extension_not_enabled' || code === 'rejected_extension' ? 'This browser cannot save the HTML file.'
+          : `Failed: ${(err && err.message) || err}`;
     } finally {
       $('#cam-dl').disabled = false;
     }
@@ -1881,7 +1859,7 @@ if (new URLSearchParams(location.search).has('collect') && typeof CollectMode !=
   });
   app.collect.start();
 }
-// ?start=1 (the landing page's "Играть"): straight into the ring once the arena is loaded, no menu
+// ?start=1 (the landing page's "Play"): straight into the ring once the arena is loaded, no menu
 if (PAGE_QUERY.has('start') && !app.collect && !PAGE_QUERY.has('room')) {
   const q = new URLSearchParams(location.search);
   q.delete('start');
@@ -1898,7 +1876,7 @@ ensureWorld().catch((err) => {
   console.error(err);
   const note = $('#menu-load');
   note.hidden = false;
-  note.textContent = `Не удалось загрузить арену: ${err.message}`;
+  note.textContent = `Could not load the arena: ${err.message}`;
 });
 requestAnimationFrame(frame);
 globalThis.IRONECHO_APP = app; // for tests and the camera module

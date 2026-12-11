@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>IRON ECHO — приватность</title>
-<meta name="description" content="Что игра IRON ECHO делает с камерой и какие данные собирает.">
+<title>IRON ECHO — privacy</title>
+<meta name="description" content="What IRON ECHO does with your camera and what data it collects.">
 <meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="../media/icon.png">
 <link rel="stylesheet" href="../play/vendor/fonts/fonts.css">
@@ -38,53 +38,53 @@
 <body>
 <main>
   <a class="back" href="../">← IRON ECHO</a>
-  <h1>Камера и данные</h1>
-  <p class="lede">Коротко и без юридического тумана: что игра делает с камерой, что сохраняет у тебя в браузере и что отправляет на сервер.</p>
+  <h1>Camera and data</h1>
+  <p class="lede">Short and free of legal fog: what the game does with your camera, what it stores in your browser and what it sends to the server.</p>
 
-  <div class="key"><p><b>Видео с камеры никуда не уходит.</b> Распознавание движений работает прямо в браузере, на твоём компьютере:
-    из каждого кадра получаются 33 точки скелета, и по ним игра узнаёт удары, блоки и уклоны. Кадры не сохраняются и не отправляются.
-    Единственное исключение — онлайн-дуэль, если ты сам включил «Показывать моё видео сопернику» (ниже).</p></div>
+  <div class="key"><p><b>Your camera video never leaves your device.</b> Motion tracking runs right in your browser, on your computer:
+    each frame becomes 33 skeleton points, and the game reads your punches, blocks and slips from them. Frames are never saved or sent.
+    The only exception is the online duel, if you turn on “Show my camera to my opponent” yourself (see below).</p></div>
 
-  <h2>Камера</h2>
+  <h2>Camera</h2>
   <ul>
-    <li>Модель распознавания (MediaPipe Pose) и библиотеки загружаются с этого же сайта; кадры обрабатываются локально.</li>
-    <li>Доступ к камере браузер спрашивает сам; отозвать его можно в настройках сайта в браузере (значок слева от адреса).</li>
-    <li>Режим «Помочь улучшить камеру» (<code>?collect=1</code>) сохраняет у тебя файл с точками скелета — без видео. Отправить его или нет, решаешь ты.</li>
+    <li>The tracking model (MediaPipe Pose) and libraries load from this same site; frames are processed locally.</li>
+    <li>Your browser asks for camera access itself; you can revoke it in the browser's site settings (the icon to the left of the address).</li>
+    <li>The “Help improve camera tracking” mode (<code>?collect=1</code>) saves a file of skeleton points on your device — no video. You decide whether to send it.</li>
   </ul>
 
-  <h2>Онлайн-дуэль и телефон как камера</h2>
+  <h2>Online duel and phone as camera</h2>
   <ul>
-    <li>Два браузера соединяются напрямую (WebRTC). По соединению идут вводы боя, а видео — только если включено «Показывать моё видео сопернику».</li>
-    <li>Чтобы найти друг друга, браузеры используют публичный сервер связи PeerJS (<code>0.peerjs.com</code>) и STUN-серверы Google и Twilio: они видят IP-адреса устройств, но не содержимое боя.</li>
+    <li>The two browsers connect directly (WebRTC). The connection carries bout inputs, plus video only if “Show my camera to my opponent” is on.</li>
+    <li>To find each other, the browsers use the public PeerJS signaling server (<code>0.peerjs.com</code>) and STUN servers from Google and Twilio: they see device IP addresses, but not the bout itself.</li>
   </ul>
 
-  <h2>Анонимная статистика</h2>
-  <p>Чтобы понять, где игра ломается и что мешает людям, игра отправляет короткие события. Можно выключить: меню → «Настройки» → «Статистика: выкл».
-    Если в браузере включено «Не отслеживать» (Do Not Track), статистика выключена сама.</p>
+  <h2>Anonymous analytics</h2>
+  <p>To find out where the game breaks and what gets in players' way, the game sends short events. You can turn this off: menu → “Settings” → “Analytics: off”.
+    If “Do Not Track” is enabled in your browser, analytics are off automatically.</p>
   <div class="tbl"><table>
-    <tr><th>Что отправляется</th><th>Чего нет</th></tr>
-    <tr><td>случайный номер браузера (создаётся в браузере, не связан с тобой), номер визита;<br>
-      этапы: открыл, нажал «В ринг», камера включилась или нет и почему, начал и закончил бой, реванш, пройденные соперники;<br>
-      частота кадров, тип браузера и системы (например, «chrome-win»), семейство видеокарты, страна по сети (две буквы), версия игры, ошибки страницы;<br>
-      ответ на «Что мешало в этом бою?» — если ты его отправил</td>
-      <td>имён, почты, IP-адресов, видео, точек скелета, cookies</td></tr>
+    <tr><th>What is sent</th><th>What is not</th></tr>
+    <tr><td>a random browser ID (created in your browser, not linked to you) and a visit number;<br>
+      milestones: page opened, “Enter the ring” pressed, whether the camera started and why not, bout started and finished, rematch, opponents beaten;<br>
+      frame rate, browser and OS type (for example “chrome-win”), GPU family, country from the network (two letters), game version, page errors;<br>
+      your answer to “What got in your way this bout?” — if you sent one</td>
+      <td>names, email, IP addresses, video, skeleton points, cookies</td></tr>
   </table></div>
 
-  <h2>Рейтинг</h2>
+  <h2>Leaderboard</h2>
   <ul>
-    <li>Только если ты вписал ник. Сохраняются ник, рейтинг и итог каждого боя. Запись боя (нажатия по времени) отправляется, чтобы сервер
-      проверил результат, пересчитав бой сам; хранится только её отпечаток.</li>
-    <li>Ник виден в общей таблице. Не используй своё настоящее имя, если не хочешь.</li>
+    <li>Only if you entered a nickname. Your nickname, rating and the result of each bout are stored. The bout replay (timed inputs) is sent so the server
+      can verify the result by replaying the bout itself; only its fingerprint is kept.</li>
+    <li>Your nickname is visible on the public leaderboard. Do not use your real name unless you want to.</li>
   </ul>
 
-  <h2>В твоём браузере</h2>
-  <p>В <code>localStorage</code> лежат настройки, прогресс по лестнице соперников, отметка о пройденном обучении, профиль рейтинга
-    и номер для статистики. Очистка данных сайта в браузере удаляет всё это.</p>
+  <h2>In your browser</h2>
+  <p><code>localStorage</code> holds your settings, ladder progress, a tutorial-completed flag, your rating profile
+    and the analytics ID. Clearing the site's data in your browser removes all of it.</p>
 
-  <h2>Где это хранится</h2>
-  <p>Сайт размещён на Vercel; статистика и рейтинг — в базе Supabase. У хостинга, как у любого сайта, есть свои технические журналы запросов.</p>
+  <h2>Where it is stored</h2>
+  <p>The site is hosted on Vercel; analytics and ratings live in a Supabase database. Like any website, the host keeps its own technical request logs.</p>
 
-  <footer>IRON ECHO · версия 1.12.0 · страница обновлена вместе с игрой</footer>
+  <footer>IRON ECHO · version 1.13.0 · this page is updated with the game</footer>
 </main>
 </body>
 </html>

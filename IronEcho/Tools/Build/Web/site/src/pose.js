@@ -59,7 +59,7 @@ const BLOCK_CAL = { minRise: 0.07, holdSeconds: 0.7, waitSeconds: 10, minDelta: 
 // rarely shows them, MediaPipe's world coordinates are centred on the (estimated) hips anyway, and a body that is "not seen" because
 // of its hips used to stall the calibration and pause the fight. The legs are judged on their own (kicks and knees need them only).
 const KEY_POINTS = [0, 11, 12, 13, 14, 15, 16];
-const PART_NAMES = [[[0], 'голова'], [[11, 12], 'плечи'], [[13, 14], 'локти'], [[15, 16], 'кисти']];
+const PART_NAMES = [[[0], 'head'], [[11, 12], 'shoulders'], [[13, 14], 'elbows'], [[15, 16], 'hands']];
 // A frame or two without a pose (the model blinks all the time) or with a doubtful one does not end tracking: the last state is
 // kept and nothing is detected until the pose is lost for this long.
 const LOSS_HOLD = 0.35;
@@ -377,12 +377,12 @@ class ElbowDetector {
 }
 
 const STEPS = {
-  punchLeft: 'УДАР ЛЕВОЙ — дважды резко в экран, как джеб',
-  punchRight: 'УДАР ПРАВОЙ — дважды резко в экран, как кросс',
-  neutral: 'Встань в боксёрскую стойку, руки у подбородка — и замри',
-  block: 'БЛОК — подними перчатки к лицу, как от удара, и задержи',
-  slipLeft: 'Уклон ВЛЕВО — наклони голову влево и задержи',
-  slipRight: 'Уклон ВПРАВО — наклони голову вправо и задержи',
+  punchLeft: 'LEFT PUNCH — throw two sharp jabs toward the screen',
+  punchRight: 'RIGHT PUNCH — throw two sharp crosses toward the screen',
+  neutral: 'Take your boxing stance, hands by your chin — and hold still',
+  block: 'BLOCK — raise your gloves to your face and hold your guard',
+  slipLeft: 'Slip LEFT — lean your head left and hold',
+  slipRight: 'Slip RIGHT — lean your head right and hold',
 };
 
 const BODY_PUNCH_DROP = 0.25; // wrist below the shoulder line by this many arm lengths at the punch: body shot
@@ -526,7 +526,7 @@ export class PoseProcessor {
       this.status = this.cal ? 3 : 6; // NoPerson
       this.confidence = 0;
       this._resetMotion();
-      if (!this.cal) this._say('Не вижу тебя', 0, 'Встань в кадр: голова, плечи, руки. Больше света, без окна за спиной.');
+      if (!this.cal) this._say('Cannot see you', 0, 'Step into view: head, shoulders and arms. Add more light and avoid a window behind you.');
       return;
     }
     const pose = bodyPose(world, t);
@@ -746,7 +746,7 @@ export class PoseProcessor {
       if (!visible) {
         this.window = [];
         const missing = PART_NAMES.filter(([idx]) => idx.some((i) => pose.vis[i] < 0.5)).map(([, name]) => name);
-        this._say(STEPS.neutral, 0, `Нужно видеть голову, плечи, локти и кисти${missing.length ? `. Не видно: ${missing.join(', ')}` : ''}. Встань в кадр по центру, добавь света.`);
+        this._say(STEPS.neutral, 0, `Your head, shoulders, elbows and hands must be visible${missing.length ? `. Not visible: ${missing.join(', ')}` : ''}. Stand in the center of the frame and add more light.`);
         return;
       }
       this.window.push(pose);
@@ -755,9 +755,9 @@ export class PoseProcessor {
       const wrists = this.window.map((q) => [...sub(q.p[P.LW], q.shoulderMid()), ...sub(q.p[P.RW], q.shoulderMid())]);
       const stable = this.window.length < 3 || (Math.max(std(heads.map((h) => h[0])), std(heads.map((h) => h[1]))) <= CAL_CFG.neutralMaxHeadStd
         && Math.max(...[0, 1, 2, 3, 4, 5].map((i) => std(wrists.map((w) => w[i])))) <= CAL_CFG.neutralMaxWristStd);
-      if (!stable) { this.window = [pose]; this._say(STEPS.neutral, 0, 'Замри: держи стойку неподвижно.'); return; }
+      if (!stable) { this.window = [pose]; this._say(STEPS.neutral, 0, 'Hold still in your stance.'); return; }
       const span = pose.t - this.window[0].t;
-      this._say(STEPS.neutral, (100 * span) / CAL_CFG.neutralSeconds, 'Держи…');
+      this._say(STEPS.neutral, (100 * span) / CAL_CFG.neutralSeconds, 'Hold…');
       if (span >= CAL_CFG.neutralSeconds * 0.98 && this.window.length >= 5) {
         this.neutral = [...this.window];
         this.neutralLat = median(this.neutral.map((q) => q.head()[1] - q.hipMid()[1]));
@@ -774,7 +774,7 @@ export class PoseProcessor {
         this.holdStart = null;
         this.stepStart = pose.t;
         this.step = this.opts.personalBlock ? 'block' : 'slipLeft';
-        this._say(STEPS[this.step], 0, this.opts.personalBlock ? 'Это запомнится как твой блок.' : '');
+        this._say(STEPS[this.step], 0, this.opts.personalBlock ? 'This will be saved as your guard position.' : '');
       }
       return;
     }
@@ -787,19 +787,19 @@ export class PoseProcessor {
         // not done in time: the built-in block rule stays in charge
         this.step = 'slipLeft';
         this.holdStart = null;
-        this._say(STEPS.slipLeft, 0, 'Блок пропущен: сработает обычное правило.');
+        this._say(STEPS.slipLeft, 0, 'Guard calibration skipped: using the default setting.');
         return;
       }
       if (!rise.every((r) => r >= BLOCK_CAL.minRise)) {
         this.holdStart = null;
         this.blockSamples = [];
-        this._say(STEPS.block, 0, 'Обе перчатки выше — к лицу.');
+        this._say(STEPS.block, 0, 'Raise both gloves to your face.');
         return;
       }
       if (this.holdStart === null) { this.holdStart = pose.t; this.blockSamples = []; }
       this.blockSamples.push(rel);
       const held = pose.t - this.holdStart;
-      this._say(STEPS.block, (100 * held) / BLOCK_CAL.holdSeconds, 'Держи…');
+      this._say(STEPS.block, (100 * held) / BLOCK_CAL.holdSeconds, 'Hold…');
       if (held >= BLOCK_CAL.holdSeconds) {
         const blockRel = [0, 1].map((s) => [0, 1, 2].map((k) => median(this.blockSamples.map((r) => r[s][k]))));
         const delta = blockRel.map((b, s) => sub(b, this.guardRel[s]));
@@ -817,13 +817,13 @@ export class PoseProcessor {
     const directed = left ? -offset : offset;
     if (directed < CAL_CFG.slipMinOffset) {
       this.holdStart = null;
-      this._say(left ? STEPS.slipLeft : STEPS.slipRight, 0, 'Наклонись сильнее — как уклон от удара.');
+      this._say(left ? STEPS.slipLeft : STEPS.slipRight, 0, 'Lean further, as if slipping a punch.');
       return;
     }
     if (this.holdStart === null) { this.holdStart = pose.t; this.extreme = directed; }
     this.extreme = Math.max(this.extreme, directed);
     const held = pose.t - this.holdStart;
-    this._say(left ? STEPS.slipLeft : STEPS.slipRight, (100 * held) / CAL_CFG.slipHoldSeconds, 'Держи…');
+    this._say(left ? STEPS.slipLeft : STEPS.slipRight, (100 * held) / CAL_CFG.slipHoldSeconds, 'Hold…');
     if (held >= CAL_CFG.slipHoldSeconds) {
       const measured = Math.max(CAL_CFG.slipMinOffset, this.extreme * CAL_CFG.slipRangeFraction);
       if (left) {
@@ -849,7 +849,7 @@ export class PoseProcessor {
     this.punchCal = [0, 1].map(() => ({ history: [], peaks: [], cur: null }));
     this.step = 'punchLeft';
     this.stepStart = t;
-    this._say(STEPS.punchLeft, 0, 'Так камера узнает, как она видит твои удары.');
+    this._say(STEPS.punchLeft, 0, 'This teaches the camera how your punches look.');
   }
 
   // One side at a time: each punch is a rise of the extension above the guard; per punch keep its height and its best speeds.
@@ -857,7 +857,7 @@ export class PoseProcessor {
     const side = this.step === 'punchLeft' ? 0 : 1;
     const st = this.punchCal[side];
     const t = pose.t;
-    if (t - this.stepStart > PUNCH_CAL.waitSeconds) { this._endPunchCal(t, 'Удар не увидел — оставлю обычную настройку.'); return; }
+    if (t - this.stepStart > PUNCH_CAL.waitSeconds) { this._endPunchCal(t, 'Punch not detected — keeping the default setting.'); return; }
     const vis = Math.min(pose.vis[WRIST_I[side]], pose.vis[SHOULDER_I[side]]);
     if (vis < PUNCH_CFG.minVisibility) return;
     const delta = sub(pose.p[WRIST_I[side]], pose.p[SHOULDER_I[side]]);
@@ -882,7 +882,7 @@ export class PoseProcessor {
         st.cur = null;
       }
     }
-    this._say(STEPS[this.step], (100 * st.peaks.length) / PUNCH_CAL.perSide, st.peaks.length ? 'Ещё раз!' : 'Резко, к экрану, и назад в стойку.');
+    this._say(STEPS[this.step], (100 * st.peaks.length) / PUNCH_CAL.perSide, st.peaks.length ? 'One more time!' : 'Punch sharply toward the screen, then return to your stance.');
     if (st.peaks.length >= PUNCH_CAL.perSide) {
       if (side === 0) { this.step = 'punchRight'; this.stepStart = t; this._say(STEPS.punchRight, 0, ''); }
       else this._endPunchCal(t, '');
@@ -939,9 +939,9 @@ export class PoseProcessor {
     };
     this.detectors.forEach((d, s) => d.setLimits(this.cal.punchLimits[s]));
     this._resetMotion();
-    const legsNote = this.kneesSeen < 0.5 ? ' Ног не видно: колени и удары ногами выключены (отойди дальше, чтобы были видны колени и стопы).'
-      : this.anklesSeen < 0.5 ? ' Стоп не видно: колени работают, удары ногами выключены.' : '';
-    this._say('Готово! Бой начинается', 100, `Прямой — резко к экрану (ниже плеч — в корпус). Хук — дугой сбоку, локоть вверх. Апперкот — снизу вверх под подбородок. Нырок — присесть, голову вниз. Вплотную: локоть, колено. Блок — руки к лицу. Уклон — голову в сторону. Наклон к экрану — шаг вперёд.${legsNote}`);
+    const legsNote = this.kneesSeen < 0.5 ? ' Legs are out of view: knees and kicks disabled (step back until your knees and feet are visible).'
+      : this.anklesSeen < 0.5 ? ' Feet are out of view: knees enabled, kicks disabled.' : '';
+    this._say('Ready! The fight is starting', 100, `Straight — punch sharply toward the screen (below the shoulders for a body shot). Hook — swing from the side, elbow raised. Uppercut — punch upward toward the chin. Duck — bend your knees and lower your head. Up close: elbows and knees. Block — hands by your face. Slip — move your head sideways. Lean forward to step forward.${legsNote}`);
     setTimeout(() => this._say(''), legsNote ? 6000 : 2600);
   }
 
@@ -1038,8 +1038,8 @@ class PoseTap {
 }
 
 // 1.11: while the player looks at the menu, the files the camera needs (MediaPipe's WebAssembly, the worker build and the pose model,
-// ~19 MB) go into the browser's cache at low priority, one after another, so «В ринг» with the camera does not wait for the download.
-// Not on a metered («экономия трафика») or slow connection, not from a file on disk.
+// ~19 MB) go into the browser's cache at low priority, one after another, so "Enter the ring" with the camera does not wait for the download.
+// Not on a metered ("data saver") or slow connection, not from a file on disk.
 export async function prefetchPoseFiles(model = 'full') {
   const c = globalThis.navigator && navigator.connection;
   if (c && (c.saveData || ['slow-2g', '2g', '3g'].includes(c.effectiveType))) return { skipped: 'connection' };
@@ -1114,7 +1114,7 @@ export class CameraInput {
   _ui() {
     const box = document.createElement('div');
     box.id = 'cam';
-    box.innerHTML = `<video playsinline muted></video><canvas></canvas><div class="cam-guide"><span>голова</span><span>бёдра</span></div><div class="cam-q"><i></i><span></span></div><div class="cam-msg"><b></b><div class="cam-bar"><i></i></div><small></small></div>`;
+    box.innerHTML = `<video playsinline muted></video><canvas></canvas><div class="cam-guide"><span>head</span><span>hips</span></div><div class="cam-q"><i></i><span></span></div><div class="cam-msg"><b></b><div class="cam-bar"><i></i></div><small></small></div>`;
     const style = document.createElement('style');
     style.textContent = `#cam{position:absolute;right:16px;top:calc(env(safe-area-inset-top,0px) + 92px);width:min(30vw,300px);aspect-ratio:4/3;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#000;z-index:5;pointer-events:none}
       #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
@@ -1161,7 +1161,7 @@ export class CameraInput {
       this.video.hidden = false;
       await this._openLink();
     } else {
-      this._say('Включаю камеру…', 5, 'Разреши доступ к камере. Встань в 2–3 м, чтобы в кадре были голова, руки и бёдра.');
+      this._say('Starting camera…', 5, 'Allow camera access. Stand 2–3 m away with your head, arms and hips in view.');
       // 640x480 is enough (the network sees ~256 px); what matters is the frame rate: ask for 60, take what the camera gives
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } }, audio: false });
       this.video.srcObject = stream;
@@ -1173,27 +1173,27 @@ export class CameraInput {
           await this._openLink();
         } catch (err) { // no internet for the introduction: play on with the webcam alone
           this.second = 'off';
-          this._say('Телефон не подключить', 10, `${err.message}. Играем с одной камерой.`);
+          this._say('Cannot connect phone', 10, `${err.message}. Continuing with one camera.`);
           await new Promise((r) => setTimeout(r, 2200));
         }
       }
     }
-    const names = { full: 'обычная', heavy: 'высокая точность, ~30 МБ', lite: 'лёгкая' };
-    this._say('Загружаю модель позы…', 30, `MediaPipe PoseLandmarker: ${names[this.model]}, один раз.`);
+    const names = { full: 'standard', heavy: 'high accuracy, ~30 MB', lite: 'low' };
+    this._say('Loading pose model…', 30, `MediaPipe PoseLandmarker: ${names[this.model]}, downloaded once.`);
     const vision = await import(/* @vite-ignore */ `${MP_BASE}/vision_bundle.mjs`);
     this.vision = vision;
     try {
       this.detector = await this._makeDetector(this.model);
     } catch (err) {
       if (this.model === 'full') throw err;
-      this._say('Модель не загрузилась', 30, 'Беру обычную модель.');
+      this._say('Model failed to load', 30, 'Using the standard model.');
       this.model = 'full';
       this.detector = await this._makeDetector('full');
     }
     this.drawingUtils = new vision.DrawingUtils(this.overlay.getContext('2d'));
     this.connections = vision.PoseLandmarker.POSE_CONNECTIONS;
     this.active = true;
-    this._say(STEPS.neutral, 0, 'Калибровка: 5 коротких шагов (стойка, блок, уклоны, удары в экран).');
+    this._say(STEPS.neutral, 0, 'Calibration: 5 quick steps (stance, guard, slips and punches toward the screen).');
     this.tickTimer = setInterval(() => this._tick(), 500);
     if (this.source === 'phone') {
       this._phoneLoop();
@@ -1274,7 +1274,7 @@ export class CameraInput {
   }
 
   async _openLink() {
-    this._say('Готовлю подключение телефона…', 5, '');
+    this._say('Preparing phone connection…', 5, '');
     this.link = new PhoneLink();
     this.link.on('stream', ({ slot, stream }) => {
       this.streams[slot] = stream;
@@ -1323,7 +1323,7 @@ export class CameraInput {
       overlay: box.querySelector('canvas'),
       badge: (res, tap) => {
         q.className = `cam-q ${res.level}`;
-        q.querySelector('span').textContent = `Телефон ${slot}: ${res.tip} · ${Math.round(tap.fps)} к/с`;
+        q.querySelector('span').textContent = `Phone ${slot}: ${res.tip} · ${Math.round(tap.fps)} fps`;
       },
     };
   }
@@ -1352,15 +1352,15 @@ export class CameraInput {
     document.head.appendChild(style);
     const panel = document.createElement('div');
     panel.id = 'cam-link';
-    const title = this.second === 'phones' ? 'Два телефона вместо веб-камеры' : 'Второй телефон (необязательно)';
+    const title = this.second === 'phones' ? 'Two phones instead of a webcam' : 'Second phone (optional)';
     panel.innerHTML = `<b>${title}</b>
       <div class="pp-row">${need.map((slot) => `<div class="pp-ph" data-slot="${slot}"><div class="pp-qr"></div>
-        <div><div>${this.second === 'phones' ? (slot === 1 ? 'Телефон 1 (главная камера)' : 'Телефон 2 (сбоку)') : 'Телефон (поставь под углом около 45° к веб-камере, не строго сбоку)'}</div>
-        <div class="pp-st">ждём…</div><small></small></div></div>`).join('')}</div>
+        <div><div>${this.second === 'phones' ? (slot === 1 ? 'Phone 1 (main camera)' : 'Phone 2 (side view)') : 'Phone (place at about 45° to the webcam, not directly side-on)'}</div>
+        <div class="pp-st">waiting…</div><small></small></div></div>`).join('')}</div>
       <div class="pp-state"></div>
-      <div class="pp-note">${this.second === 'phones' ? 'Наведи камеру телефона на QR-код (или открой ссылку) и разреши камеру. Телефоны ставь в 2–3 м, чтобы было видно тебя от головы до бёдер.'
-        : 'Бой идёт на веб-камере, ждать не нужно. Телефон подключится сам: поставь его в 2–3 м под углом ~45° так, чтобы он видел тебя целиком. Если камеры не сойдутся за 15 секунд, телефон отключится, и лагов не будет.'}</div>
-      <div class="pp-btns"><button type="button" class="pp-close">Скрыть</button><button type="button" class="pp-retry" hidden>Подключить снова</button></div>`;
+      <div class="pp-note">${this.second === 'phones' ? 'Scan the QR code (or open the link) on your phone and allow camera access. Place the phones 2–3 m away with your head and hips in view.'
+        : 'Your webcam is ready, so the fight can start now. Your phone will join automatically: place it 2–3 m away at an angle of ~45° with your whole body in view. If the cameras do not align within 15 seconds, the phone disconnects to prevent lag.'}</div>
+      <div class="pp-btns"><button type="button" class="pp-close">Hide</button><button type="button" class="pp-retry" hidden>Reconnect</button></div>`;
     document.querySelector('#stage').appendChild(panel);
     this.panel = panel;
     panel.querySelector('.pp-close').addEventListener('click', () => { panel.hidden = true; this.panelDone = false; });
@@ -1370,7 +1370,7 @@ export class CameraInput {
     for (const slot of need) {
       const url = this.link.url(slot);
       const row = panel.querySelector(`[data-slot="${slot}"]`);
-      if (!url) { row.querySelector('small').textContent = 'В этой версии страницы нет сопряжения телефона: открой сайт iron-echo-boxing.vercel.app/play'; row.querySelector('.pp-qr').remove(); continue; }
+      if (!url) { row.querySelector('small').textContent = 'Phone pairing is unavailable on this page: open iron-echo-boxing.vercel.app/play'; row.querySelector('.pp-qr').remove(); continue; }
       row.querySelector('small').textContent = url;
       if (qrmod) {
         try {
@@ -1399,16 +1399,16 @@ export class CameraInput {
       const on = !!this.streams[slot];
       all = all && on;
       st.classList.toggle('on', on);
-      st.textContent = !on ? 'ждём подключения…' : tap && tap.fps > 1 ? `подключён · ${Math.round(tap.fps)} к/с` : 'подключён · загружаю модель…';
+      st.textContent = !on ? 'waiting for connection…' : tap && tap.fps > 1 ? `connected · ${Math.round(tap.fps)} fps` : 'connected · loading model…';
     }
     const C = this.secondCfg;
     const f = this.fusion ? this.fusion.info : null;
     const left = this.matchSince ? Math.max(0, Math.ceil(((this.everJoined ? C.lostSeconds : C.matchSeconds) * 1000 - (performance.now() - this.matchSince)) / 1000)) : 0;
     const line = {
-      waiting: this.hold ? 'Жду первый телефон…' : 'Жду телефон — бой идёт без него',
-      matching: `Подбираю угол камер${f && f.rmsCm !== null ? ` (расхождение ${f.rmsCm.toFixed(0)} см, нужно меньше 16)` : ''}: подвигайся, ты один в кадре обеих камер. Ещё ${left} с`,
-      joined: 'Две камеры работают ✓',
-      dropped: `Второй телефон отключён: ${this.secondReason}. Играю на одной камере.`,
+      waiting: this.hold ? 'Waiting for the first phone…' : 'Waiting for phone — the fight continues without it',
+      matching: `Matching camera angles${f && f.rmsCm !== null ? ` (difference ${f.rmsCm.toFixed(0)} cm, must be below 16)` : ''}: move around, with only you visible to both cameras. Another ${left} s`,
+      joined: 'Both cameras are working ✓',
+      dropped: `Second phone disconnected: ${this.secondReason}. Playing with one camera.`,
     }[this.secondState] || '';
     const stateEl = this.panel.querySelector('.pp-state');
     stateEl.textContent = line;
@@ -1474,9 +1474,9 @@ export class CameraInput {
   _lightTip() {
     const L = this.light;
     if (!L) return '';
-    if (L.centre < LIGHT_CFG.dark) return `Темно (яркость ${Math.round(L.centre * 100)} %): включи свет перед собой`;
-    if (L.edge - L.centre > LIGHT_CFG.backlitGap && L.centre < LIGHT_CFG.backlitCentre) return 'Свет сзади (окно или лампа за спиной): повернись лицом к свету';
-    if (L.centre < LIGHT_CFG.dim) return `Тусклый свет (${Math.round(L.centre * 100)} %): добавь освещения, иначе удары будут теряться`;
+    if (L.centre < LIGHT_CFG.dark) return `Low light (brightness ${Math.round(L.centre * 100)} %): turn on a light in front of you`;
+    if (L.edge - L.centre > LIGHT_CFG.backlitGap && L.centre < LIGHT_CFG.backlitCentre) return 'Backlighting detected (window or lamp behind you): face the light';
+    if (L.centre < LIGHT_CFG.dim) return `Low light (${Math.round(L.centre * 100)} %): add more light to avoid missed punches`;
     return '';
   }
 
@@ -1494,8 +1494,8 @@ export class CameraInput {
     if (now - this.lostSince < 1500) return;
     this.lostShown = true;
     const q = this.quality;
-    const hint = this._lightTip() || (q && q.level !== 'good' && q.tip ? q.tip : 'Встань в 2–3 м от камеры: в кадре должны быть голова, руки и бёдра');
-    this._say(p.status === 3 ? 'Не вижу тебя' : 'Плохо вижу тебя', 0, hint);
+    const hint = this._lightTip() || (q && q.level !== 'good' && q.tip ? q.tip : 'Stand 2–3 m from the camera with your head, arms and hips in view');
+    this._say(p.status === 3 ? 'Cannot see you' : 'Cannot see you clearly', 0, hint);
   }
 
   // The second camera joins when its view fits and is let go when it does not, or when it makes things slower.
@@ -1517,23 +1517,23 @@ export class CameraInput {
       if (this.secondState !== 'joined') {
         this.secondState = 'joined';
         this.everJoined = true;
-        this._toast('Вторая камера подключена ✓ — точнее удары вперёд и ногами');
+        this._toast('Second camera connected ✓ — better forward punches and kicks');
       }
       this.matchSince = 0;
     } else {
       if (this.secondState !== 'matching') { this.secondState = 'matching'; this.matchSince = now; }
       if (now - this.matchSince > (this.everJoined ? C.lostSeconds : C.matchSeconds) * 1000) {
-        this._dropSecond(this.everJoined ? 'камеры перестали сходиться'
-          : `не сошлись за ${C.matchSeconds} с${info.rmsCm !== null ? ` (расхождение ${info.rmsCm.toFixed(0)} см)` : ', тебя не видно в обоих кадрах'}`);
+        this._dropSecond(this.everJoined ? 'cameras stopped aligning'
+          : `failed to align within ${C.matchSeconds} s${info.rmsCm !== null ? ` (difference ${info.rmsCm.toFixed(0)} cm)` : ', you are not visible in both frames'}`);
         return;
       }
     }
     // load: a second detector shares the graphics card with the first one and the game
     this.slowTicks = tap.fps > 0 && tap.fps < C.minFps ? this.slowTicks + 1 : 0;
-    if (this.slowTicks >= C.minFpsSeconds * 2) { this._dropSecond(`телефон даёт только ${Math.round(tap.fps)} к/с`); return; }
+    if (this.slowTicks >= C.minFpsSeconds * 2) { this._dropSecond(`phone delivers only ${Math.round(tap.fps)} fps`); return; }
     const base = this.fpsHist.length ? Math.max(...this.fpsHist) : 0;
     this.starvedTicks = base >= C.baseMinFps && mainFps > 0 && mainFps < base * C.dropShare ? this.starvedTicks + 1 : 0;
-    if (this.starvedTicks >= C.dropSeconds * 2) this._dropSecond(`первая камера замедлилась с ${Math.round(base)} до ${Math.round(mainFps)} к/с`);
+    if (this.starvedTicks >= C.dropSeconds * 2) this._dropSecond(`first camera slowed from ${Math.round(base)} to ${Math.round(mainFps)} fps`);
   }
 
   _dropSecond(reason) {
@@ -1547,7 +1547,7 @@ export class CameraInput {
     if (this.box2) this.box2.hidden = true;
     this.slowTicks = 0;
     this.starvedTicks = 0;
-    this._toast(`Второй телефон отключён: ${reason}. Играю на одной камере.`, 7000);
+    this._toast(`Second phone disconnected: ${reason}. Playing with one camera.`, 7000);
     if (this.panel) { this.panel.hidden = false; this.panelDone = undefined; }
     this._refreshPanel();
   }
@@ -1581,19 +1581,19 @@ export class CameraInput {
 
   // ---- phone as the camera (Windows app only: its local server relays the phone's frames)
   async _pairPhone() {
-    this._say('Подключаю телефон…', 5, '');
+    this._say('Connecting phone…', 5, '');
     const res = await fetch('/__ironecho/phone');
-    if (!res.ok) throw new Error('телефон-камера работает только в приложении IronEcho для Windows');
+    if (!res.ok) throw new Error('phone camera works only in the IronEcho Windows app');
     const info = await res.json();
-    if (!info.urls || !info.urls.length) throw new Error('компьютер не подключён к локальной сети (Wi-Fi или кабель)');
+    if (!info.urls || !info.urls.length) throw new Error('computer is not connected to a local network (Wi-Fi or Ethernet)');
     const url = info.urls[0];
     const pair = document.createElement('div');
     pair.id = 'phone-pair';
-    pair.innerHTML = `<div class="pp-qr"></div><div class="pp-text"><b>Камера телефона</b>
-      <ol><li>Телефон и компьютер — в одной сети Wi-Fi. Если Windows спросит о доступе к сети — «Разрешить».</li><li>Наведи камеру телефона на QR-код и открой ссылку.</li>
-      <li>Браузер предупредит о сертификате: «Дополнительно» → «Перейти на сайт» (это твой компьютер).</li>
-      <li>Разреши камеру, поставь телефон в 2–3 м так, чтобы было видно тебя от головы до бёдер.</li></ol>
-      <p class="pp-status">Жду телефон…</p><small></small></div>`;
+    pair.innerHTML = `<div class="pp-qr"></div><div class="pp-text"><b>Phone camera</b>
+      <ol><li>Connect your phone and computer to the same Wi-Fi. If Windows asks for network access, select “Allow”.</li><li>Scan the QR code with your phone camera and open the link.</li>
+      <li>Your browser may show a certificate warning: “Advanced” → “Proceed to site” (your own computer).</li>
+      <li>Allow camera access, then place your phone 2–3 m away with your head and hips in view.</li></ol>
+      <p class="pp-status">Waiting for phone…</p><small></small></div>`;
     const style = document.createElement('style');
     style.textContent = `#phone-pair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:22px;align-items:center;
       width:min(92vw,720px);background:rgba(10,11,14,.94);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:22px;z-index:6;color:#e8ecf2;
@@ -1622,7 +1622,7 @@ export class CameraInput {
     this._say(''); // the panel carries the status while pairing
     // first frame = paired
     for (;;) {
-      if (this.stopped) throw new Error('отменено');
+      if (this.stopped) throw new Error('canceled');
       const frame = await this._fetchFrame(4000);
       if (frame) { frame.close(); break; }
     }
@@ -1676,12 +1676,12 @@ export class CameraInput {
 
   _qualityOf(res, inferMs, mainView = true) {
     let level = 'good';
-    let tip = 'Отслеживание в норме';
+    let tip = 'Tracking looks good';
     const lm = res.landmarks && res.landmarks[0];
     const lightTip = mainView ? this._lightTip() : '';
     if (!lm) {
       level = 'bad';
-      tip = lightTip || 'Тебя не видно: встань в кадр целиком, включи свет';
+      tip = lightTip || 'You are out of view: step fully into the frame and turn on a light';
     } else {
       const vis = (i) => lm[i].visibility ?? 1;
       const mean = KEY_POINTS.reduce((a, i) => a + vis(i), 0) / KEY_POINTS.length;
@@ -1691,19 +1691,19 @@ export class CameraInput {
       const wristsSeen = vis(15) > 0.5 && vis(16) > 0.5;
       const kneesSeen = vis(25) > 0.5 && vis(26) > 0.5;
       const anklesSeen = vis(27) > 0.5 && vis(28) > 0.5;
-      if (mean < 0.5) { level = 'bad'; tip = lightTip || 'Плохо видно: больше света, без окна за спиной'; }
-      else if (!wristsSeen) { level = 'warn'; tip = 'Кисти выпали из кадра: отойди или встань по центру'; }
+      if (mean < 0.5) { level = 'bad'; tip = lightTip || 'Poor visibility: add more light and avoid a window behind you'; }
+      else if (!wristsSeen) { level = 'warn'; tip = 'Hands are out of frame: step back or move to the center'; }
       // 1.11: too close. At the distance the game wants (1.5–2.5 m) the shoulders take 15–25 % of the frame's width; at half that they take
       // 40 % and more, and a straight punch at the screen leaves the frame before it is fully out
-      else if (vis(11) > 0.5 && vis(12) > 0.5 && Math.abs(lm[11].x - lm[12].x) > 0.42) { level = 'warn'; tip = 'Слишком близко: отойди на шаг назад'; }
-      else if (height < 0.42) { level = 'warn'; tip = 'Подойди ближе: ты слишком мелкий в кадре'; }
-      else if (xs.length && (Math.min(...xs) < 0.04 || Math.max(...xs) > 0.96)) { level = 'warn'; tip = 'Встань по центру кадра'; }
-      else if (mean < 0.7) { level = 'warn'; tip = lightTip || 'Видимость средняя: добавь света'; }
-      else if (inferMs > 45) { level = 'warn'; tip = `Трекер тормозит (${Math.round(inferMs)} мс): выбери «Обычная» точность`; }
+      else if (vis(11) > 0.5 && vis(12) > 0.5 && Math.abs(lm[11].x - lm[12].x) > 0.42) { level = 'warn'; tip = 'Too close: take a step back'; }
+      else if (height < 0.42) { level = 'warn'; tip = 'Move closer: you are too small in the frame'; }
+      else if (xs.length && (Math.min(...xs) < 0.04 || Math.max(...xs) > 0.96)) { level = 'warn'; tip = 'Stand in the center of the frame'; }
+      else if (mean < 0.7) { level = 'warn'; tip = lightTip || 'Tracking visibility is fair: add more light'; }
+      else if (inferMs > 45) { level = 'warn'; tip = `Tracking is slow (${Math.round(inferMs)} ms): choose “Standard” accuracy`; }
       else if (lightTip) { level = 'warn'; tip = lightTip; }
       // (the game is boxing with the hands since 1.8: the legs only matter where kicks are recorded, in Collection Mode)
-      else if (!this.procOpts.handsOnly && !kneesSeen && this.proc.cal) { tip = 'Ног не видно: колени и удары ногами выключены (отойди дальше)'; }
-      else if (!this.procOpts.handsOnly && !anklesSeen && this.proc.cal) { tip = 'Стоп не видно: удары ногами выключены, колени работают'; }
+      else if (!this.procOpts.handsOnly && !kneesSeen && this.proc.cal) { tip = 'Legs are out of view: knees and kicks disabled (step further back)'; }
+      else if (!this.procOpts.handsOnly && !anklesSeen && this.proc.cal) { tip = 'Feet are out of view: kicks disabled, knees enabled'; }
     }
     return { level, tip };
   }
@@ -1712,16 +1712,16 @@ export class CameraInput {
     let { level, tip } = q;
     const f = this.fusionInfo;
     if (this.fusion && this.second !== 'off' && level === 'good') {
-      if (this.secondState === 'dropped') tip = 'Одна камера: второй телефон отключён (причина — в панели слева)';
-      else if (!Object.keys(this.streams).length) { level = 'warn'; tip = 'Телефон не подключён: работает одна камера'; }
-      else if (this.secondState === 'joined' && f) tip = `2 камеры: синхронизация ${Math.round(f.offsetMs)} мс, расхождение ${f.rmsCm.toFixed(1)} см`;
-      else if (this.secondState === 'matching') tip = 'Подбираю угол второй камеры: подвигайся';
+      if (this.secondState === 'dropped') tip = 'One camera: the second phone disconnected (see the panel on the left for details)';
+      else if (!Object.keys(this.streams).length) { level = 'warn'; tip = 'Phone not connected: using one camera'; }
+      else if (this.secondState === 'joined' && f) tip = `2 cameras: sync ${Math.round(f.offsetMs)} ms, difference ${f.rmsCm.toFixed(1)} cm`;
+      else if (this.secondState === 'matching') tip = 'Matching the second camera angle: move around';
     }
     this.quality = { level, tip };
     this.qbox.className = `cam-q ${level}`;
     // the numbers that decide whether the camera can be played with: frames a second the game really gets, ms per detection, where it runs
-    const mode = this.detector ? `${this.detector.mode === 'worker' ? this.detector.delegate : 'основной поток'}` : '';
-    const fps = this.fps ? ` · ${Math.round(this.fps)} к/с · ${Math.round(this.inferMs)} мс${mode ? ' · ' + mode : ''}` : '';
+    const mode = this.detector ? `${this.detector.mode === 'worker' ? this.detector.delegate : 'main thread'}` : '';
+    const fps = this.fps ? ` · ${Math.round(this.fps)} fps · ${Math.round(this.inferMs)} ms${mode ? ' · ' + mode : ''}` : '';
     this.qbox.querySelector('span').textContent = tip + fps;
   }
 
@@ -1761,7 +1761,7 @@ export class CameraInput {
     const a = p.punches[p.punches.length - 1];
     const b = p.strikes[p.strikes.length - 1];
     const last = !b || (a && a[0] >= b[0]) ? { side: a[1], kind: 'straight' } : { side: b[1], kind: b[2] };
-    const name = last.kind === 'straight' ? (last.side === (this.southpaw ? 1 : 0) ? 'ДЖЕБ' : 'КРОСС') : last.kind === 'upper' ? 'АППЕРКОТ' : 'ХУК';
+    const name = last.kind === 'straight' ? (last.side === (this.southpaw ? 1 : 0) ? 'JAB' : 'CROSS') : last.kind === 'upper' ? 'UPPERCUT' : 'HOOK';
     this.flash = { side: last.side, name, at: performance.now() };
   }
 
@@ -1830,7 +1830,7 @@ export class CameraInput {
       const have = track && track.getSettings ? track.getSettings().frameRate : 0;
       if (track && (!have || have > 31)) {
         track.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(() => {});
-        this._say('Камера плохо видит тебя', 0, 'Снизил частоту камеры до 30 к/с — так она ловит больше света. Если не помогло: свет спереди, без окна за спиной.');
+        this._say('The camera cannot see you clearly', 0, 'Camera reduced to 30 fps to capture more light. If that does not help, add light in front of you and avoid a window behind you.');
         setTimeout(() => this._say(''), 5000);
       }
     } catch { /* the camera does not allow it: nothing to do */ }
@@ -1869,7 +1869,7 @@ export class CameraInput {
   recalibrate() {
     this.proc = new PoseProcessor((title, progress, note) => this._say(title, progress, note), this.procOpts);
     this.lostShown = false;
-    this._say(STEPS.neutral, 0, 'Настройка камеры: стойка, блок, уклоны, удары в экран.');
+    this._say(STEPS.neutral, 0, 'Camera setup: stance, guard, slips and punches toward the screen.');
   }
 
   // F4: save the last 25 seconds of what the camera gave the game (skeleton numbers only; a gzip file when the browser can, else plain JSON)
@@ -1899,19 +1899,19 @@ export class CameraInput {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 15000);
-    this._toast(`Запись сохранена: ${name} (${Math.round(trace.seconds)} с, ${Math.round(blob.size / 1024)} КБ, только точки скелета — без видео). Пришли этот файл — разберу.`, 8000);
+    this._toast(`Recording saved: ${name} (${Math.round(trace.seconds)} s, ${Math.round(blob.size / 1024)} KB, skeleton points only — no video). Send this file to the developer for analysis.`, 8000);
     return { name, bytes: blob.size, seconds: trace.seconds, frames: trace.frames.length, tape: trace.tape.length };
   }
 
   _release() {
     if (!this.hold) return;
     this.hold = false;
-    this._say(STEPS.neutral, 0, 'Калибровка: 5 коротких шагов (стойка, блок, уклоны, удары в экран).');
+    this._say(STEPS.neutral, 0, 'Calibration: 5 quick steps (stance, guard, slips and punches toward the screen).');
   }
 
   // what the screen says while the fight waits for the first phone (two-phone mode: there is no webcam to start on)
   _holdMessage() {
     if (!this.hold) return;
-    this._say('Жду телефон 1', 0, 'Отсканируй QR-код «Телефон 1 (главная камера)» (панель слева внизу). Бой начнётся, как только он заработает; второй телефон можно подключить позже.');
+    this._say('Waiting for phone 1', 0, 'Scan the “Phone 1 (main camera)” QR code in the bottom-left panel. The fight starts as soon as it connects; you can add the second phone later.');
   }
 }

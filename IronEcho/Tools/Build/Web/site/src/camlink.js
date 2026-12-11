@@ -30,16 +30,16 @@ export class PhoneLink {
       } catch (err) {
         peer.destroy();
         if (err && err.type === 'unavailable-id') continue;
-        throw new Error('нет связи с сетевым посредником (проверь интернет)');
+        throw new Error('cannot reach the signaling server (check your internet)');
       }
       this.peer = peer;
       this.code = code;
       peer.on('call', (call) => this._onCall(call));
-      peer.on('error', (err) => this._emit('error', `сеть: ${err.type || err.message || err}`));
+      peer.on('error', (err) => this._emit('error', `network: ${err.type || err.message || err}`));
       peer.on('disconnected', () => { try { peer.reconnect(); } catch { /* the room keeps working with open calls */ } });
       return code;
     }
-    throw new Error('не удалось занять код комнаты, попробуй ещё раз');
+    throw new Error('could not reserve a room code, try again');
   }
 
   _onCall(call) {

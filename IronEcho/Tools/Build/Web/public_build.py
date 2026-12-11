@@ -53,11 +53,11 @@ def foe_cards(here: Path, media: Path) -> str:
             raise SystemExit(f"no portrait {pic}: run node Tools/Build/Web/portraits.js")
         shutil.copy2(pic, media / "foes" / pic.name)
         last = i == len(names)
-        n = f"{'Бой за титул' if last else f'Бой {i} из {len(names)}'} · {title}"
+        n = f"{'Title fight' if last else f'Bout {i} of {len(names)}'} · {title}"
         e = html.escape
         cards.append(f'<article class="foe{" champ" if last else ""}"><img src="media/foes/{i}.jpg" alt="{e(name)}, {e(title)}" width="680" height="850" '
                      f'loading="lazy"><div class="foe-body"><span class="foe-n">{e(n)}</span><h3>{e(name)}</h3><p>{e(style)}</p>'
-                     f'<p class="tip"><b>Против него:</b> {e(tip[0].lower() + tip[1:])}</p></div></article>')
+                     f'<p class="tip"><b>How to beat him:</b> {e(tip[0].lower() + tip[1:])}</p></div></article>')
     return "".join(cards)
 
 
@@ -88,7 +88,7 @@ def build_public(project: Path, here: Path, out_root: Path) -> Path:
 
     from PIL import Image
 
-    hero = project / "Docs" / "Reports" / "2026-11-11_ie2" / "hero.jpg"  # a frame of the game itself (1.9.0), not a studio render
+    hero = project / "Docs" / "Reports" / "2026-12-11_humans" / "hero.jpg"  # a frame of the game itself (1.13.0), not a studio render
     Image.open(hero).convert("RGB").save(media / "hero.jpg", "JPEG", quality=84, optimize=True, progressive=True)
     icon = Image.open(project / "Build" / "Desktop" / "icon.png")  # written by build_desktop.py
     icon.resize((192, 192), Image.LANCZOS).save(media / "icon.png", optimize=True)
@@ -96,7 +96,7 @@ def build_public(project: Path, here: Path, out_root: Path) -> Path:
     frames = os.environ.get("IRONECHO_GAMEPLAY_FRAMES")
     video = gameplay_video(Path(frames), media) if frames else ""
     if not video:
-        video = '<img src="media/hero.jpg" alt="IRON ECHO: Forge против Ember на ринге">'
+        video = '<img src="media/hero.jpg" alt="IRON ECHO: Forge vs Ember in the ring">'
 
     zip_src = project / "Build" / "Desktop" / "IronEcho-Windows.zip"
     zip_mb = "—"
