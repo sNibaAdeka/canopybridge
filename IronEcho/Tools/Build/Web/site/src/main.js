@@ -94,6 +94,18 @@ function ensureWorld() {
 async function loadAssets() {
   const texLoader = new THREE.TextureLoader();
   const gltfLoader = new GLTFLoader();
+  // Robots come meshopt-compressed (~5x smaller) when this browser runs WebAssembly; otherwise the plain GLBs.
+  let decoder = globalThis.IRONECHO_MESHOPT || null;
+  if (!decoder && app.core.kind === 'WebAssembly') {
+    try {
+      const mod = await import('three/addons/libs/meshopt_decoder.module.js');
+      await mod.MeshoptDecoder.ready;
+      decoder = mod.MeshoptDecoder;
+    } catch (err) {
+      console.warn('[assets] meshopt decoder unavailable, loading uncompressed robots', err);
+    }
+  }
+  if (decoder) gltfLoader.setMeshoptDecoder(decoder);
   // The artifact host serves no .glb: the site ships each GLB base64-wrapped in JSON ({"glb": "..."}).
   const loadGlb = async (name) => {
     if (globalThis.IRONECHO_ASSETS && globalThis.IRONECHO_ASSETS[name]) return gltfLoader.loadAsync(globalThis.IRONECHO_ASSETS[name]);
@@ -106,7 +118,7 @@ async function loadAssets() {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return gltfLoader.parseAsync(bytes.buffer, '');
   };
-  const glbName = (fighter) => `IE1_${fighter}.glb`;
+  const glbName = (livery) => (decoder ? `IE1_${livery}.mo.glb` : `IE1_${livery}.glb`);
   const jobs = [];
   let done = 0;
   const track = (p) => p.then((v) => { done++; progress(done / jobs.length); return v; });
@@ -116,13 +128,22 @@ async function loadAssets() {
     t.anisotropy = 8;
     return t;
   }));
-  const forge = track(loadGlb(glbName('Forge')));
-  const ember = track(loadGlb(glbName('Ember')));
+  const robot = (livery) => ({
+    gltf: track(loadGlb(glbName(livery))),
+    map: tex(`T_IE1_${livery}_BaseColor.jpg`, { flipY: false }),
+    normalMap: tex(`T_IE1_${livery}_Normal.jpg`, { srgb: false, flipY: false }),
+    orm: tex(`T_IE1_${livery}_ORM.jpg`, { srgb: false, flipY: false }),
+    emissiveMap: tex(`T_IE1_${livery}_Emissive.jpg`, { flipY: false }),
+  });
+  const forge = robot('Forge');
+  const ember = robot('Ember');
   const forge2 = track(loadGlb(glbName('Forge'))); // the ladder's opponents on the sparring frame need a skeleton of their own
   const pano = tex('T_Venue_Pano.jpg');
   const canvas = tex('T_Ring_Canvas.jpg');
-  jobs.push(forge, ember, pano, canvas, forge2);
-  return { forge: await forge, ember: await ember, forge2: await forge2, pano: await pano, canvas: await canvas };
+  for (const r of [forge, ember]) jobs.push(...Object.values(r));
+  jobs.push(pano, canvas, forge2);
+  const resolve = async (r) => Object.fromEntries(await Promise.all(Object.entries(r).map(async ([k, v]) => [k, await v])));
+  return { forge: await resolve(forge), ember: await resolve(ember), forge2: await forge2, pano: await pano, canvas: await canvas };
 }
 
 async function buildWorld() {
@@ -131,7 +152,7 @@ async function buildWorld() {
     throw new Error('your browser or GPU does not support WebGL 2. Update Chrome or Edge and your graphics driver, and enable hardware acceleration in your browser settings');
   }
   app.core = await loadCore();
-  progress(0.05, 'Loading fighters and arena…');
+  progress(0.05, 'Loading robots and arena…');
   const assets = await loadAssets();
   progress(1, 'Building scene…');
 
@@ -145,9 +166,10 @@ async function buildWorld() {
   app.lights = buildLights(app.scene, settings.quality);
   app.builtQuality = settings.quality;
 
-  const player = new RobotRig(assets.forge, { name: 'Forge' });
-  const opponent = new RobotRig(assets.ember, { name: 'Ember' });
-  const opponentForge = new RobotRig(assets.forge2, { name: 'Forge-opponent' });
+  const mk = (a, name) => new RobotRig(a.gltf, { map: a.map, normalMap: a.normalMap, orm: a.orm, emissiveMap: a.emissiveMap }, { name });
+  const player = mk(assets.forge, 'Forge');
+  const opponent = mk(assets.ember, 'Ember');
+  const opponentForge = mk({ ...assets.forge, gltf: assets.forge2 }, 'Forge-opponent');
   opponentForge.root.position.x = 0.24; // as the loop below places the other two (fall pivot behind the heels)
   app.rigs = { player, opponent };
   app.oppRigs = { ember: opponent, forge: opponentForge };
@@ -1860,7 +1882,10 @@ if (new URLSearchParams(location.search).has('collect') && typeof CollectMode !=
   app.collect.start();
 }
 // ?start=1 (the landing page's "Play"): straight into the ring once the arena is loaded, no menu
-if (PAGE_QUERY.has('start') && !app.collect && !PAGE_QUERY.has('room')) {
+// 1.14: opening the game IS the fight: no menu first. The robot bout starts with the camera (keys where there is no camera); the menu is
+// one press of Pause away, or /play/?menu=1. Automated browsers (the tests) keep the menu first unless they ask with ?start=.
+const AUTO_START = !PAGE_QUERY.has('start') && !PAGE_QUERY.has('menu') && !navigator.webdriver;
+if ((PAGE_QUERY.has('start') || AUTO_START) && !app.collect && !PAGE_QUERY.has('room')) {
   const q = new URLSearchParams(location.search);
   q.delete('start');
   history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
@@ -1868,9 +1893,9 @@ if (PAGE_QUERY.has('start') && !app.collect && !PAGE_QUERY.has('room')) {
   const unlock = () => { app.sound.start(); window.removeEventListener('keydown', unlock, true); window.removeEventListener('pointerdown', unlock, true); };
   window.addEventListener('keydown', unlock, true);
   window.addEventListener('pointerdown', unlock, true);
-  const how = PAGE_QUERY.get('start'); // camera | keys | 1 (as played last)
+  const how = PAGE_QUERY.get('start') || (CAMERA_READY ? 'camera' : 'keys'); // camera | keys | 1 (as played last)
   if (how === 'camera' || how === 'keys') pickControl(how === 'camera' && CAMERA_READY);
-  ensureWorld().then(() => { if (app.state === 'menu' && !$('#menu').hidden) goRing(how === 'camera' ? 'landing-camera' : 'landing'); }).catch(() => {});
+  ensureWorld().then(() => { if (app.state === 'menu' && !$('#menu').hidden) goRing(how === 'camera' ? 'landing-camera' : 'landing', { tutorial: false }); }).catch(() => {});
 }
 ensureWorld().catch((err) => {
   console.error(err);

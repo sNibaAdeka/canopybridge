@@ -64,7 +64,7 @@ def rebuild_landing(out, media_src, base):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--humans", required=True)
+    ap.add_argument("--humans", "--fighters", dest="humans", required=True, help="folder with the IE1_* models (and T_IE1_* textures)")
     ap.add_argument("--out", default=str(WEB / "release"))
     ap.add_argument("--base", default="HEAD")
     ap.add_argument("--media", help="folder with hero.jpg, foes/1..6.jpg and frames/f000.jpg..: rebuilds the landing page too")
@@ -96,8 +96,10 @@ def main():
     assets = out / "play" / "assets"
     for old in list(assets.glob("IE1_*")) + list(assets.glob("T_IE1_*")):
         old.unlink()
-    for name in sb.MESHES:
-        shutil.copy2(Path(args.humans) / name, assets / name)
+    # 1.14: the robots again: every IE1_* model (plain and meshopt) and T_IE1_* texture in the folder given
+    src = Path(args.humans)
+    for f in sorted(list(src.glob("IE1_*")) + list(src.glob("T_IE1_*"))):
+        shutil.copy2(f, assets / f.name)
     # the rating server replays bouts with the page's own modules
     for name in ("core.js", "replay.js", "ratingrules.js", "rating.js", "telemetry.js"):
         shutil.copy2(WEB / "site" / "src" / name, out / "lib" / name)

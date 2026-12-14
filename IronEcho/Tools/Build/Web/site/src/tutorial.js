@@ -21,7 +21,7 @@ export const TUTORIAL_STEPS = [
   { id: 'hook', title: 'HOOK', need: 1, keys: 'Press U', touch: 'Tap HOOK', camera: 'Left hook: elbow out, swing your fist in an arc',
     hint: 'A hook follows a slip. Your strongest punch at close range.',
     event: (e) => e.typeName === 'AttackStarted' && e.kind === TUT_KIND.hook },
-  { id: 'step', title: 'STEP', distance: 0.25, keys: 'W — forward, S — back', camera: 'Lean toward the screen — your fighter steps forward',
+  { id: 'step', title: 'STEP', distance: 0.25, keys: 'W — forward, S — back', camera: 'Lean toward the screen — your robot steps forward',
     hint: 'Too far and punches fall short; too close and they get smothered. Use footwork to keep your distance.' },
 ];
 

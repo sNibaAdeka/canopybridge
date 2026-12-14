@@ -17,7 +17,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-GAME_VERSION = "1.13.0"  # shown in the menu, the Windows app and the website
+GAME_VERSION = "1.14.0"  # shown in the menu, the Windows app and the website
 HEAD_RENDER = Path(__file__).resolve().parents[3] / "Docs" / "Reports" / "2026-10-04_head_gloves_v3" / "head_closeup.jpg"
 MODULES = ["core", "rig", "anim", "arena", "fx", "audio", "input", "hud", "main"]
 CAMERA_MODULES = ["pose"]
@@ -35,6 +35,13 @@ TEXTURES = {
     "T_Venue_Pano.jpg": ("T_Venue_Pano.png", 4096, 84),
     "T_Ring_Canvas.jpg": ("T_Ring_Canvas.png", 2048, 86),
 }
+for _lv in ("Forge", "Ember"):
+    TEXTURES.update({
+        f"T_IE1_{_lv}_BaseColor.jpg": (f"T_IE1_{_lv}_BaseColor.png", 2048, 88),
+        f"T_IE1_{_lv}_Normal.jpg": (f"T_IE1_{_lv}_Normal.png", 2048, 92),
+        f"T_IE1_{_lv}_ORM.jpg": (f"T_IE1_{_lv}_ORM.png", 1024, 88),
+        f"T_IE1_{_lv}_Emissive.jpg": (f"T_IE1_{_lv}_Emissive.png", 1024, 90),
+    })
 MESHES = ["IE1_Forge.glb", "IE1_Ember.glb"]
 
 IMPORT_RE = re.compile(r"^import\s.+?from\s+['\"](.+?)['\"];\s*$", re.M)
@@ -78,14 +85,26 @@ def convert_textures(assets: Path, out: Path) -> list[str]:
 
 
 def pack_meshes(assets: Path, out: Path) -> list[str]:
-    """Copy the boxers' GLBs next to the page."""
+    """Quantise vertex data (KHR_mesh_quantization, read natively by three.js GLTFLoader; no decoder, no wasm)."""
+    gltfpack = os.environ.get("IRONECHO_GLTFPACK") or shutil.which("gltfpack")
     done = []
     for name in MESHES:
         src = assets / name
         if not src.exists():
             print(f"  [skip] {name} (not built yet)")
             continue
-        shutil.copy2(src, out / name)  # boxers carry their materials and textures: shipped as exported
+        dst = out / name
+        if gltfpack:
+            # -kv: keep UVs although the GLB carries no material (the page builds it); -vtf: float UVs (no texture
+            # transform needed); -vn 10: 10-bit normals, smooth highlights on the curved armour.
+            # Plain (quantised, read natively by GLTFLoader) + .mo.glb (meshopt, needs the WebAssembly decoder).
+            base = [gltfpack, "-i", str(src), "-kn", "-kv", "-vtf", "-vn", "10"]
+            if gltfpack.endswith(".js"):
+                base.insert(0, "node")
+            subprocess.run(base + ["-o", str(dst)], check=True)
+            subprocess.run(base + ["-cc", "-o", str(out / name.replace(".glb", ".mo.glb"))], check=True)
+        else:
+            shutil.copy2(src, dst)
         done.append(name)
     return done
 
@@ -94,9 +113,14 @@ def compress_for_camera(assets: Path, site_assets: Path, out: Path) -> None:
     from PIL import Image
 
     for name in MESHES:
-        shutil.copy2(site_assets / name, out / name)
+        mo = name.replace(".glb", ".mo.glb")
+        if (site_assets / mo).exists():
+            shutil.copy2(site_assets / mo, out / mo)
     for p in site_assets.glob("*.jpg"):
-        shutil.copy2(p, out / p.name)
+        if "_BaseColor" in p.name:
+            Image.open(p).convert("RGB").save(out / p.name, "JPEG", quality=80, optimize=True, progressive=True)
+        else:
+            shutil.copy2(p, out / p.name)
 
 
 # 1.12: Oswald for the display type: Barlow Condensed has no Cyrillic, so every Russian heading fell back to a wide system font
